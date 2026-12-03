@@ -9,6 +9,11 @@ The entries before 0.3.82 were reconstructed from the git history (first to last
 
 ## [Unreleased]
 
+### Changed
+
+- New app icon in the flat family look: four media tiles around an eye. The monochrome icon that Plasma recolors
+  for panels and menus is redrawn to match (an eye in the middle of a 2x2 tile grid).
+
 ## [0.6.18] - 2026-11-15
 
 Responsiveness: measurements, method and numbers are in `docs/perf/2026-11-responsiveness.md`. No migration: the library

@@ -135,7 +135,7 @@ the licenses require; the package installs them to `/usr/share/licenses/rustview
 
 - **[Slint](https://slint.dev)** by SixtyFPS GmbH, used under the GPL-3.0. RustView is made with Slint (<https://slint.dev>).
 - [mpv](https://mpv.io) (libmpv) for video playback and [FFmpeg](https://ffmpeg.org) for decoding.
-- [Tabler Icons](https://tabler.io/icons) (MIT) for the interface icons; the app icon is built from two of them (the grid and the eye).
+- [Tabler Icons](https://tabler.io/icons) (MIT) for the interface icons.
 - [LMDB](https://www.symas.com/lmdb) through [heed](https://github.com/meilisearch/heed), [image](https://github.com/image-rs/image),
   [resvg](https://github.com/linebender/resvg) and many more crates (see `Cargo.lock`).
 - The pictures and videos in the screenshots are public domain or CC BY works from Wikimedia Commons and NASA; authors and
