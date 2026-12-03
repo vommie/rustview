@@ -16,6 +16,11 @@ The entries before 0.3.82 were reconstructed from the git history (first to last
 - New app icon in the flat family look: four media tiles around an eye. The monochrome icon that Plasma recolors
   for panels and menus is redrawn to match (an eye in the middle of a 2x2 tile grid).
 
+### Security
+
+- url 2.5.9 (RUSTSEC-2026-0592: stack overflow on nested `blob:` URLs) and pin-project-lite 0.2.19 (0.2.17 was
+  yanked). The unmaintained notice for chrono (RUSTSEC-2026-0543) has no fixed release and is listed with its reason.
+
 ## [0.6.18] - 2026-11-15
 
 Responsiveness: measurements, method and numbers are in `docs/perf/2026-11-responsiveness.md`. No migration: the library

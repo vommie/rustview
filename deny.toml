@@ -17,6 +17,7 @@ ignore = [
     { id = "RUSTSEC-2026-0371", reason = "zbus_names: same zbus stack notice" },
     { id = "RUSTSEC-2026-0372", reason = "zvariant_derive: same zbus stack notice" },
     { id = "RUSTSEC-2026-0441", reason = "pin-utils comes from spin_on in Slint's Skia renderer; no replacement is available to this project" },
+    { id = "RUSTSEC-2026-0543", reason = "chrono: unmaintained notice without a fixed release; RustView formats local times with it (log lines, reports), and i-slint-core and file-rotate depend on it too; replacing it is a separate change" },
 ]
 
 [licenses]
