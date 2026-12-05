@@ -9,6 +9,8 @@ The entries before 0.3.82 were reconstructed from the git history (first to last
 
 ## [Unreleased]
 
+## [0.6.21] - 2026-12-05
+
 ### Added
 
 - Settings search: a field at the top of the Settings sidebar finds every option, page, hotkey and file format as you
@@ -1225,7 +1227,8 @@ First usable version: the application skeleton grew into a working media browser
 ### Added
 - Initial commit of the project.
 
-[Unreleased]: https://github.com/vommie/rustview/compare/v0.6.19...HEAD
+[Unreleased]: https://github.com/vommie/rustview/compare/v0.6.21...HEAD
+[0.6.21]: https://github.com/vommie/rustview/compare/v0.6.19...v0.6.21
 [0.6.19]: https://github.com/vommie/rustview/compare/v0.6.18...v0.6.19
 [0.6.18]: https://github.com/vommie/rustview/compare/v0.6.15...v0.6.18
 [0.6.15]: https://github.com/vommie/rustview/compare/v0.6.13...v0.6.15
