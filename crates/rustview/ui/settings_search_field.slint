@@ -1,0 +1,185 @@
+// The search over every Settings page at the top of the sidebar (RustCut's `SettingsSearch`, the family's field): a
+// magnifier, the text, a placeholder, a count badge and a clear button inside. Up/Down walk the results, Enter opens
+// the picked one, Escape empties a filled field (and goes on to the window when it is empty).
+
+import { Theme } from "styles.slint";
+import { AppIcon, IconId, IconSize } from "icons.slint";
+import { TooltipHost } from "tooltips.slint";
+
+export component SettingsSearchField inherits Rectangle {
+    in-out property <string> text <=> input.text;
+    in property <string> placeholder: "Search";
+    // A count inside the field, left of the clear button ("" = none), and its tooltip.
+    in property <string> badge;
+    in property <string> badge-tooltip;
+    // The text is refused: a red border (the owner says why under the field).
+    in property <bool> invalid;
+    // Counts up to put the focus into the field with its text selected (Ctrl+F).
+    in property <int> focus-serial;
+    out property <bool> has-focus: input.has-focus;
+    callback edited(string);
+    callback step(/* -1 up, +1 down */ int);
+    callback accepted();
+    // Escape in an empty field: the window decides (it closes).
+    callback escape-empty();
+
+    height: 26px;
+    border-radius: 4px;
+    background: Theme.background;
+    border-width: 1px;
+    border-color: root.invalid ? Theme.status-corrupt : input.has-focus ? Theme.primary : Theme.border;
+
+    changed focus-serial => {
+        input.focus();
+        input.select-all();
+    }
+
+    HorizontalLayout {
+        padding-left: 6px;
+        padding-right: 4px;
+        spacing: 6px;
+
+        VerticalLayout {
+            alignment: center;
+
+            AppIcon {
+                icon: IconId.search;
+                size: IconSize.sm;
+                color: input.has-focus ? Theme.primary : Theme.text-muted;
+            }
+        }
+
+        Rectangle {
+            horizontal-stretch: 1;
+            clip: true;
+
+            if input.text == "": Text {
+                x: 0;
+                width: parent.width;
+                text: root.placeholder;
+                color: Theme.text-muted;
+                font-size: 12px;
+                vertical-alignment: center;
+                overflow: elide;
+            }
+
+            input := TextInput {
+                width: parent.width;
+                height: parent.height;
+                color: Theme.text;
+                font-size: 12px;
+                single-line: true;
+                vertical-alignment: center;
+                selection-background-color: Theme.primary;
+                selection-foreground-color: #000000;
+                edited => { root.edited(self.text); }
+                accepted => { root.accepted(); }
+                key-pressed(event) => {
+                    if event.text == Key.Escape {
+                        if self.text != "" {
+                            self.text = "";
+                            root.edited("");
+                        } else {
+                            root.escape-empty();
+                        }
+                        return accept;
+                    }
+                    if event.text == Key.UpArrow {
+                        root.step(-1);
+                        return accept;
+                    }
+                    if event.text == Key.DownArrow {
+                        root.step(1);
+                        return accept;
+                    }
+                    return reject;
+                }
+            }
+        }
+
+        if root.badge != "": VerticalLayout {
+            alignment: center;
+
+            Rectangle {
+                height: 16px;
+                min-width: 16px;
+                border-radius: 8px;
+                background: Theme.surface-selected;
+
+                badge-host := TooltipHost {
+                    text: root.badge-tooltip;
+                }
+
+                badge-touch := TouchArea {
+                    changed has-hover => {
+                        if self.has-hover {
+                            badge-host.on-hover-enter(badge-touch.mouse-x, badge-touch.mouse-y);
+                        } else {
+                            badge-host.on-hover-leave();
+                        }
+                    }
+                }
+
+                HorizontalLayout {
+                    padding-left: 5px;
+                    padding-right: 5px;
+
+                    Text {
+                        min-width: 6px;
+                        text: root.badge;
+                        font-size: 10px;
+                        font-weight: 600;
+                        color: Theme.text;
+                        horizontal-alignment: center;
+                        vertical-alignment: center;
+                    }
+                }
+            }
+        }
+
+        if input.text != "": VerticalLayout {
+            alignment: center;
+
+            Rectangle {
+                width: 18px;
+                height: 18px;
+                border-radius: 3px;
+                background: clear.has-hover ? Theme.surface-hover : transparent;
+
+                clear-host := TooltipHost {
+                    text: "Clear the search";
+                    shortcut: "Esc";
+                }
+
+                clear := TouchArea {
+                    mouse-cursor: MouseCursor.pointer;
+                    changed has-hover => {
+                        if self.has-hover {
+                            clear-host.on-hover-enter(clear.mouse-x, clear.mouse-y);
+                        } else {
+                            clear-host.on-hover-leave();
+                        }
+                    }
+                    pointer-event(event) => {
+                        if event.kind == PointerEventKind.down {
+                            clear-host.press();
+                        }
+                    }
+                    clicked => {
+                        input.text = "";
+                        root.edited("");
+                        input.focus();
+                    }
+                }
+
+                AppIcon {
+                    x: (parent.width - self.width) / 2;
+                    y: (parent.height - self.height) / 2;
+                    icon: IconId.close;
+                    size: IconSize.sm;
+                    color: clear.has-hover ? Theme.text : Theme.text-muted;
+                }
+            }
+        }
+    }
+}

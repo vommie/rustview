@@ -5,7 +5,9 @@ mod debug_page;
 mod formats_page;
 mod hotkeys_page;
 mod image_edit_page;
+mod option_reset;
 mod player_bar;
+mod search;
 mod selected_medium;
 
 /// The index of the page Hotkeys in the sidebar of the settings window (`ui/settings_sidebar.slint`).
@@ -50,6 +52,7 @@ pub struct SettingsDialogController {
     formats_page: Arc<FormatsPage>,
     hotkeys_page: Rc<HotkeysPageController>,
     debug_page: Rc<DebugPageController>,
+    changed_options: Rc<option_reset::ChangedOptions>,
 }
 
 impl SettingsDialogController {
@@ -64,6 +67,7 @@ impl SettingsDialogController {
             formats_page: Arc::new(FormatsPage::default()),
             hotkeys_page,
             debug_page,
+            changed_options: option_reset::ChangedOptions::new(),
         }
     }
 
@@ -119,6 +123,15 @@ impl SettingsDialogController {
             let debug_page = self.debug_page.clone();
             window.on_debug_page_shown(move |shown| debug_page.page_shown(shown));
             self.register_callbacks(&window);
+            search::SettingsSearch::install(
+                &window,
+                &search::JumpContext {
+                    formats: Arc::clone(&self.formats_page),
+                    hotkeys: Rc::clone(&self.hotkeys_page),
+                    debug: Rc::clone(&self.debug_page),
+                },
+            );
+            search::remember_page(&window, &self.manager);
             self.settings_window = Some(window);
         }
 
@@ -132,6 +145,9 @@ impl SettingsDialogController {
             }
 
             let _ = crate::ui::dialog_parent::show(window);
+            // Like RustCut, the search field has the focus when the window opens: typing searches at once.
+            let ui = window.global::<crate::ui::SettingsUi>();
+            ui.set_focus_serial(ui.get_focus_serial().wrapping_add(1));
             // The window keeps its page between openings: no change event tells the Debug page it is shown again.
             if window.get_active_category() == DEBUG_PAGE {
                 self.debug_page.page_shown(true);
@@ -147,6 +163,7 @@ impl SettingsDialogController {
             hotkeys: Rc::clone(&self.hotkeys_page),
             monitors: Rc::clone(&self.detected_monitors),
             debug: Rc::clone(&self.debug_page),
+            changed: Rc::clone(&self.changed_options),
         }
     }
 
@@ -154,6 +171,7 @@ impl SettingsDialogController {
     fn fill(ctx: &apply::ApplyContext, window: &SettingsWindow, settings: &AppSettings) {
         window.set_armed(false);
         Self::populate_ui(ctx, window, settings);
+        ctx.changed.refresh(window, settings);
         let weak = window.as_weak();
         slint::Timer::single_shot(std::time::Duration::from_millis(400), move || {
             if let Some(w) = weak.upgrade() {
@@ -592,26 +610,10 @@ impl SettingsDialogController {
             hotkeys: Rc::clone(&hotkeys_page_save),
             monitors: Rc::clone(&detected_monitors_save),
             debug: Rc::clone(&self.debug_page),
+            changed: Rc::clone(&self.changed_options),
         };
+        Self::register_option_reset(window, &self.changed_options, &apply_ctx);
         let close_ctx = apply_ctx.clone();
-        let reset_ctx = apply_ctx.clone();
-        let w_weak_reset = w_weak.clone();
-        window.on_reset_page(move |page| {
-            let Some(w) = w_weak_reset.upgrade() else {
-                return;
-            };
-            let Ok(page) = usize::try_from(page) else {
-                return;
-            };
-            // What the window shows is saved first, so only this page changes.
-            Self::apply_from_window(&w, &reset_ctx);
-            let mut settings = reset_ctx.mgr.get();
-            if rustview_core::settings::page_reset::reset_page(&mut settings, page) {
-                tracing::info!(page, "[SettingsDialog: Reset] Page reset to its defaults");
-                reset_ctx.mgr.update(&settings);
-                Self::fill(&reset_ctx, &w, &reset_ctx.mgr.get());
-            }
-        });
         let w_weak_apply = w_weak.clone();
         window.on_apply_now(move || {
             if let Some(w) = w_weak_apply.upgrade() {
@@ -637,9 +639,7 @@ impl SettingsDialogController {
             }
         });
 
-        let w_weak_cancel = w_weak;
-        let main_weak_cancel = main_weak;
-        let w_weak_pick = w_weak_cancel.clone();
+        let w_weak_pick = w_weak;
         window.on_pick_fullscreen_background(move || {
             let Some(w) = w_weak_pick.upgrade() else {
                 return;
@@ -660,21 +660,6 @@ impl SettingsDialogController {
                     }
                 },
             );
-        });
-
-        window.on_cancel_clicked(move || {
-            tracing::info!(
-                "[SettingsDialog: Cancel] Settings window cancelled/dismissed via Escape key or Cancel button"
-            );
-            if let Some(w) = w_weak_cancel.upgrade() {
-                if let Some(ref mw) = main_weak_cancel
-                    && let Some(mw) = mw.upgrade()
-                {
-                    mw.set_is_modal_locked(false);
-                }
-                color_picker::close();
-                let _ = w.hide();
-            }
         });
 
         let main_weak_close = self.main_window_weak.clone();

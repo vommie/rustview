@@ -1,6 +1,7 @@
 import { CheckBox, ComboBox } from "settings_controls.slint";
 import { Theme } from "styles.slint";
 import { SettingsCard } from "settings_card.slint";
+import { SettingItem } from "settings_item.slint";
 
 export component SettingsPageViewer inherits VerticalLayout {
     spacing: 12px;
@@ -18,14 +19,20 @@ export component SettingsPageViewer inherits VerticalLayout {
         title: "Images";
         description: "Configure how images are opened upon double-clicking media tiles in the browser.";
 
-        CheckBox {
-            text: "Open images in internal viewer tabs";
-            checked <=> root.open-images-in-tab;
+        SettingItem {
+            key: "viewer.images.open_in_tab";
+            CheckBox {
+                text: "Open images in internal viewer tabs";
+                checked <=> root.open-images-in-tab;
+            }
         }
 
-        if root.open-images-in-tab : CheckBox {
-            text: "Allow multiple tabs for the same image";
-            checked <=> root.allow-multiple-image-tabs;
+        if root.open-images-in-tab : SettingItem {
+            key: "viewer.images.allow_multiple_tabs";
+            CheckBox {
+                text: "Allow multiple tabs for the same image";
+                checked <=> root.allow-multiple-image-tabs;
+            }
         }
 
         HorizontalLayout {
@@ -49,14 +56,20 @@ export component SettingsPageViewer inherits VerticalLayout {
         title: "Videos";
         description: "Configure how videos are opened upon double-clicking media tiles in the browser.";
 
-        CheckBox {
-            text: "Open videos in internal viewer tabs";
-            checked <=> root.open-videos-in-tab;
+        SettingItem {
+            key: "viewer.videos.open_in_tab";
+            CheckBox {
+                text: "Open videos in internal viewer tabs";
+                checked <=> root.open-videos-in-tab;
+            }
         }
 
-        if root.open-videos-in-tab : CheckBox {
-            text: "Allow multiple tabs for the same video";
-            checked <=> root.allow-multiple-video-tabs;
+        if root.open-videos-in-tab : SettingItem {
+            key: "viewer.videos.allow_multiple_tabs";
+            CheckBox {
+                text: "Allow multiple tabs for the same video";
+                checked <=> root.allow-multiple-video-tabs;
+            }
         }
 
         HorizontalLayout {
@@ -80,32 +93,38 @@ export component SettingsPageViewer inherits VerticalLayout {
         title: "Tabs";
         description: "Visual indicators and badge overlays for open viewer tabs in the top toolbar.";
 
-        CheckBox {
-            text: "Show rating badge in tabs";
-            checked <=> root.show-tab-rating-badge;
+        SettingItem {
+            key: "viewer.tabs.show_rating_badge";
+            CheckBox {
+                text: "Show rating badge in tabs";
+                checked <=> root.show-tab-rating-badge;
+            }
+        }
+
+        SettingItem {
+            key: "viewer.tabs.close_buttons";
+            HorizontalLayout {
+                padding-left: 8px;
+                padding-right: 8px;
+                spacing: 8px;
+
+                Text {
+                    text: "Close buttons";
+                    color: Theme.text;
+                    vertical-alignment: center;
+                    horizontal-stretch: 1;
+                }
+
+                ComboBox {
+                    model: ["On every tab", "On the shown tab and under the pointer", "None"];
+                    current-index <=> root.tab-close-buttons-idx;
+                }
+            }
         }
 
         HorizontalLayout {
             padding-left: 8px;
-            padding-right: 8px;
-            spacing: 8px;
-
-            Text {
-                text: "Close buttons";
-                color: Theme.text;
-                vertical-alignment: center;
-                horizontal-stretch: 1;
-            }
-
-            ComboBox {
-                model: ["On every tab", "On the shown tab and under the pointer", "None"];
-                current-index <=> root.tab-close-buttons-idx;
-            }
-        }
-
-        HorizontalLayout {
-            padding-left: 8px;
-            padding-right: 8px;
+            padding-right: 42px;
 
             Text {
                 text: "Without a button a tab still closes with a middle click, from its menu or with its key.";
@@ -120,20 +139,23 @@ export component SettingsPageViewer inherits VerticalLayout {
         title: "Viewer Presentation";
         description: "Background canvas and appearance for internal media tabs.";
 
-        HorizontalLayout {
-            padding-left: 8px;
-            padding-right: 8px;
-            spacing: 8px;
-            Text {
-                text: "Viewer Canvas Background";
-                color: Theme.text;
-                vertical-alignment: center;
-                horizontal-stretch: 1;
-            }
+        SettingItem {
+            key: "viewer.background_mode";
+            HorizontalLayout {
+                padding-left: 8px;
+                padding-right: 8px;
+                spacing: 8px;
+                Text {
+                    text: "Viewer Canvas Background";
+                    color: Theme.text;
+                    vertical-alignment: center;
+                    horizontal-stretch: 1;
+                }
 
-            ComboBox {
-                model: ["Dark Theme (#11111b)", "Deep Black (#000000)", "Transparent Checkerboard"];
-                current-index <=> root.background-mode-idx;
+                ComboBox {
+                    model: ["Dark Theme (#11111b)", "Deep Black (#000000)", "Transparent Checkerboard"];
+                    current-index <=> root.background-mode-idx;
+                }
             }
         }
     }

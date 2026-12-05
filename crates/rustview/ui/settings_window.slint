@@ -21,8 +21,10 @@ import { ToolbarButton } from "toolbar_button.slint";
 import { IconId } from "icons.slint";
 import { SmoothScrollArea } from "smooth_scroll_view.slint";
 import { GlobalTooltipLayer } from "global_tooltip_layer.slint";
-import { TooltipSettings } from "tooltips.slint";
+import { TooltipSettings, GlobalTooltip } from "tooltips.slint";
 import { HoldConfirm } from "hold.slint";
+import { SettingsUi } from "settings_search_ui.slint";
+import { SettingsSearchResults } from "settings_search_results.slint";
 
 export { SettingsSidebar } from "settings_sidebar.slint";
 export { SettingsPageGeneral } from "settings_page_general.slint";
@@ -201,9 +203,10 @@ export component SettingsWindow inherits Window {
     in-out property <int> image-edit-avif-quality: 80;
     in-out property <int> image-edit-avif-speed: 6;
     in-out property <int> image-edit-tiff-compression-idx: 1;
+    /// The page shown changed (it is remembered for the next opening).
+    callback page-changed(int);
     callback image-edit-add-ratio(string);
     callback image-edit-remove-ratio(int);
-    callback image-edit-reset-ratios();
     in-out property <bool> fullscreen-media-bar-show-delete: true;
     in-out property <bool> fullscreen-media-bar-show-remove: true;
     in-out property <int> fullscreen-media-bar-reveal-distance-px: 15;
@@ -265,14 +268,11 @@ export component SettingsWindow inherits Window {
     // Callbacks to Rust backend
     callback browse-root-folder();
     callback save-and-apply();
-    callback cancel-clicked();
     // Every change applies at once (RustCut's "Changes are saved at once."): a moment after an edit the window asks Rust
     // to apply what it shows. `armed` is set by Rust once the window is filled, so filling it applies nothing.
     callback apply-now();
     in-out property <bool> armed;
     property <bool> pending;
-    // "Reset this page" (held): Rust puts the page's options back to their defaults and fills the window again.
-    callback reset-page(int /* page */);
 
     function mark-edited() {
         if root.armed {
@@ -436,6 +436,7 @@ export component SettingsWindow inherits Window {
             root.formats-page-shown();
         }
         root.debug-page-shown(root.active-category == 11);
+        root.page-changed(root.active-category);
     }
 
     // The tooltips of this window follow the options being edited (the dialog is a window of its own with its own
@@ -456,10 +457,37 @@ export component SettingsWindow inherits Window {
 
     forward-focus: dialog-focus;
 
+    // The page is hidden while the search runs: a tooltip of one of its elements would stay (no pointer leaves it).
+    property <bool> searching: SettingsUi.searching;
+    changed searching => {
+        GlobalTooltip.hide();
+    }
+
+    // A row reached through the search asks to be scrolled into view (`SettingItem`): it is kept 24px inside the page.
+    property <int> reveal-serial: SettingsUi.reveal-serial;
+    changed reveal-serial => {
+        let top = SettingsUi.reveal-y - page-scroll.absolute-position.y;
+        let room = page-scroll.height;
+        if top < 24px || top + SettingsUi.reveal-height > room - 24px {
+            page-scroll.viewport-y = Math.max(Math.min(0px, room - page-content.preferred-height),
+                Math.min(0px, page-scroll.viewport-y - top + 24px));
+        }
+    }
+
     dialog-focus := FocusScope {
         key-pressed(event) => {
+            // Ctrl+F: the search over every page takes the focus (as in RustCut, RustMule and RustPortfolio).
+            if event.modifiers.control && (event.text == "f" || event.text == "F") {
+                SettingsUi.focus-serial += 1;
+                return accept;
+            }
+            // Escape ends a search first; a second Escape closes the window.
             if event.text == Key.Escape {
-                root.save-and-apply();
+                if SettingsUi.searching {
+                    SettingsUi.search-end();
+                } else {
+                    root.save-and-apply();
+                }
                 return accept;
             }
             return reject;
@@ -476,13 +504,20 @@ export component SettingsWindow inherits Window {
                 spacing: 0px;
 
                 sidebar := SettingsSidebar {
-                    active-category <=> root.active-category;
+                    active-category: root.active-category;
+                    escape-empty => {
+                        if SettingsUi.searching {
+                            SettingsUi.search-end();
+                        } else {
+                            root.save-and-apply();
+                        }
+                    }
                 }
 
                 VerticalLayout {
                     horizontal-stretch: 1;
 
-                // The page's title and its held reset button (RustCut's page header).
+                // The page's title (RustCut's page header); while the search runs it says so.
                 Rectangle {
                     height: 48px;
 
@@ -493,22 +528,11 @@ export component SettingsWindow inherits Window {
 
                         Text {
                             horizontal-stretch: 1;
-                            text: sidebar.categories[root.active-category];
+                            text: SettingsUi.searching ? "Search" : SettingsUi.pages[root.active-category].title;
                             font-size: 16px;
                             font-weight: 700;
                             color: Theme.text;
                             vertical-alignment: center;
-                        }
-
-                        if root.active-category != 9: VerticalLayout {
-                            alignment: center;
-
-                            ToolbarButton {
-                                icon: IconId.hotkey-reset-all;
-                                tooltip: "Reset this page: its options go back to their defaults";
-                                hold: true;
-                                clicked => { root.reset-page(root.active-category); }
-                            }
                         }
                     }
 
@@ -519,9 +543,20 @@ export component SettingsWindow inherits Window {
                     }
                 }
 
-                SmoothScrollArea {
+                Rectangle {
                     vertical-stretch: 1;
                     horizontal-stretch: 1;
+
+                // While the search runs its results take the place of the page (the page keeps its scroll position).
+                if SettingsUi.searching : SettingsSearchResults {
+                    width: parent.width;
+                    height: parent.height;
+                }
+
+                page-scroll := SmoothScrollArea {
+                    visible: !SettingsUi.searching;
+                    width: parent.width;
+                    height: parent.height;
                     enable-horizontal: false;
                     enable-vertical: true;
                     content-width: self.width;
@@ -723,7 +758,6 @@ export component SettingsWindow inherits Window {
                             tiff-compression-idx <=> root.image-edit-tiff-compression-idx;
                             add-ratio(text) => { root.mark-edited(); root.image-edit-add-ratio(text); }
                             remove-ratio(index) => { root.mark-edited(); root.image-edit-remove-ratio(index); }
-                            reset-ratios => { root.mark-edited(); root.image-edit-reset-ratios(); }
                         }
 
                         if root.active-category == 8 : SettingsPageTagsRatings {
@@ -744,6 +778,7 @@ export component SettingsWindow inherits Window {
                             mpv-log <=> root.mpv-log;
                         }
                     }
+                }
                 }
                 }
             }

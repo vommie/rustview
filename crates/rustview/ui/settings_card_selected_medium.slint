@@ -1,6 +1,7 @@
 import { ComboBox } from "settings_controls.slint";
 import { SettingsCard } from "settings_card.slint";
 import { SettingsOptionRow } from "settings_option_row.slint";
+import { SettingItem } from "settings_item.slint";
 
 /// Settings > Multiview > Selected Medium: how the selected medium of a Multiview with several media is marked.
 export component SettingsCardSelectedMedium inherits VerticalLayout {
@@ -11,23 +12,29 @@ export component SettingsCardSelectedMedium inherits VerticalLayout {
         title: "Selected Medium";
         description: "With two or more media, a click on a medium or on a button of its media action bar selects it, and the keys act on that medium only.";
 
-        SettingsOptionRow {
-            label: "Brighten its area";
-            tooltip: "The empty area around the selected medium (above, below or beside it in its column) is lightened. Off: only the corner marks show the selection.";
+        SettingItem {
+            key: "fullscreen.selection.brighten";
+            SettingsOptionRow {
+                label: "Brighten its area";
+                tooltip: "The empty area around the selected medium (above, below or beside it in its column) is lightened. Off: only the corner marks show the selection.";
 
-            ComboBox {
-                model: ["Off", "Weak", "Medium", "Strong"];
-                current-index <=> root.brighten-idx;
+                ComboBox {
+                    model: ["Off", "Weak", "Medium", "Strong"];
+                    current-index <=> root.brighten-idx;
+                }
             }
         }
 
-        SettingsOptionRow {
-            label: "Corner marks";
-            tooltip: "The length of the blue marks inside the corners of the selected medium (on a video too). They are always shown, so the selection never goes unnoticed.";
+        SettingItem {
+            key: "fullscreen.selection.corner_marks";
+            SettingsOptionRow {
+                label: "Corner marks";
+                tooltip: "The length of the blue marks inside the corners of the selected medium (on a video too). They are always shown, so the selection never goes unnoticed.";
 
-            ComboBox {
-                model: ["Short", "Medium", "Long"];
-                current-index <=> root.corner-idx;
+                ComboBox {
+                    model: ["Short", "Medium", "Long"];
+                    current-index <=> root.corner-idx;
+                }
             }
         }
     }

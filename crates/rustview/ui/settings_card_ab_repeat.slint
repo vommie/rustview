@@ -3,6 +3,7 @@ import { Theme } from "styles.slint";
 import { SettingsCard } from "settings_card.slint";
 import { SettingsOptionRow, SettingsSwitchRow } from "settings_option_row.slint";
 import { TooltipArea } from "tooltips.slint";
+import { SettingItem } from "settings_item.slint";
 
 /// Settings > Multiview: support for the mpv script ab_repeat.lua (A-B repeats in the control bar of a video;
 /// `docs/mpv_ab_repeat.md`). The longer explanations are tooltips, so the card stays short.
@@ -30,11 +31,14 @@ export component SettingsCardAbRepeat inherits VerticalLayout {
         title: "mpv script ab_repeat.lua";
         description: "A-B repeats of your mpv script in the control bar of a video: set A and B, save, load and delete them.";
 
-        SettingsSwitchRow {
-            label: "Look for the script and support it";
-            tooltip: "RustView's players load your mpv configuration and scripts. When ab_repeat.lua runs in a player, the control bar of that video gets the A-B group (A, B, AB, Save, Load) and the playbar shows the saved repeats. The script does the work and saves the repeats in its own file (ab_repeat.json in mpv's configuration folder), so they are the same in mpv. The keys are on Settings > Hotkeys > MPV ab_repeat.lua.";
-            enabled: root.usable;
-            checked <=> root.enabled;
+        SettingItem {
+            key: "viewer.videos.ab_repeat.enabled";
+            SettingsSwitchRow {
+                label: "Look for the script and support it";
+                tooltip: "RustView's players load your mpv configuration and scripts. When ab_repeat.lua runs in a player, the control bar of that video gets the A-B group (A, B, AB, Save, Load) and the playbar shows the saved repeats. The script does the work and saves the repeats in its own file (ab_repeat.json in mpv's configuration folder), so they are the same in mpv. The keys are on Settings > Hotkeys > MPV ab_repeat.lua.";
+                enabled: root.usable;
+                checked <=> root.enabled;
+            }
         }
 
         HorizontalLayout {
@@ -79,62 +83,80 @@ export component SettingsCardAbRepeat inherits VerticalLayout {
             }
         }
 
-        SettingsOptionRow {
-            label: "Saved repeats in the playbar";
-            tooltip: "Each saved repeat is a thin colored line above the progress bar; overlapping ones show as stronger color. Each keeps its color while RustView runs. Yellow always marks the A-B that is set now.";
-            enabled: root.on;
-
-            ComboBox {
+        SettingItem {
+            key: "viewer.videos.ab_repeat.colors";
+            SettingsOptionRow {
+                label: "Saved repeats in the playbar";
+                tooltip: "Each saved repeat is a thin colored line above the progress bar; overlapping ones show as stronger color. Each keeps its color while RustView runs. Yellow always marks the A-B that is set now.";
                 enabled: root.on;
-                model: ["Each its own color", "All grey"];
-                current-index <=> root.colors-idx;
-            }
-        }
-
-        SettingsSwitchRow {
-            label: "A click on a saved repeat loads it";
-            enabled: root.on;
-            checked <=> root.click-loads;
-        }
-
-        SettingsSwitchRow {
-            label: "The pointer over a saved repeat shows its name";
-            enabled: root.on;
-            checked <=> root.hover-name;
-        }
-
-        SettingsSwitchRow {
-            label: "The pointer over a saved repeat shows its times";
-            enabled: root.on;
-            checked <=> root.hover-times;
-        }
-
-        SettingsSwitchRow {
-            label: "The A and B flags of the playbar can be dragged";
-            tooltip: "Drag a flag to move its point; the script sets it there when you let go.";
-            enabled: root.on;
-            checked <=> root.drag-flags;
-        }
-
-        SettingsOptionRow {
-            label: "Menu of saved repeats";
-            tooltip: "Pages: the menu shows that many repeats per page and remembers the page of each video while RustView runs. Scroll list: one list, that many rows high.";
-            enabled: root.on;
-
-            HorizontalLayout {
-                spacing: 8px;
 
                 ComboBox {
                     enabled: root.on;
-                    model: ["Pages", "Scroll list"];
-                    current-index <=> root.menu-idx;
+                    model: ["Each its own color", "All grey"];
+                    current-index <=> root.colors-idx;
                 }
+            }
+        }
 
-                SpinBox {
-                    enabled: root.on;
-                    minimum: 5;
-                    maximum: 50;
-                    value <=> root.page-size;
+        SettingItem {
+            key: "viewer.videos.ab_repeat.click_loads";
+            SettingsSwitchRow {
+                label: "A click on a saved repeat loads it";
+                enabled: root.on;
+                checked <=> root.click-loads;
+            }
+        }
+
+        SettingItem {
+            key: "viewer.videos.ab_repeat.hover_name";
+            SettingsSwitchRow {
+                label: "The pointer over a saved repeat shows its name";
+                enabled: root.on;
+                checked <=> root.hover-name;
+            }
+        }
+
+        SettingItem {
+            key: "viewer.videos.ab_repeat.hover_times";
+            SettingsSwitchRow {
+                label: "The pointer over a saved repeat shows its times";
+                enabled: root.on;
+                checked <=> root.hover-times;
+            }
+        }
+
+        SettingItem {
+            key: "viewer.videos.ab_repeat.drag_flags";
+            SettingsSwitchRow {
+                label: "The A and B flags of the playbar can be dragged";
+                tooltip: "Drag a flag to move its point; the script sets it there when you let go.";
+                enabled: root.on;
+                checked <=> root.drag-flags;
+            }
+        }
+
+        SettingItem {
+            key: "viewer.videos.ab_repeat.menu";
+            SettingsOptionRow {
+                label: "Menu of saved repeats";
+                tooltip: "Pages: the menu shows that many repeats per page and remembers the page of each video while RustView runs. Scroll list: one list, that many rows high.";
+                enabled: root.on;
+
+                HorizontalLayout {
+                    spacing: 8px;
+
+                    ComboBox {
+                        enabled: root.on;
+                        model: ["Pages", "Scroll list"];
+                        current-index <=> root.menu-idx;
+                    }
+
+                    SpinBox {
+                        enabled: root.on;
+                        minimum: 5;
+                        maximum: 50;
+                        value <=> root.page-size;
+                    }
                 }
             }
         }

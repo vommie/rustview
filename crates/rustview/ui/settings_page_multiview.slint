@@ -10,6 +10,7 @@ import { SettingsCardImageZoom } from "settings_card_image_zoom.slint";
 import { SettingsCardJumpKeys } from "settings_card_jump_keys.slint";
 import { SettingsCardSelectedMedium } from "settings_card_selected_medium.slint";
 import { SettingsCardPlayer, PlayerBarLimits } from "settings_card_player.slint";
+import { SettingItem } from "settings_item.slint";
 
 /// Settings > Multiview: everything about the view that shows media (fullscreen and tabs), the video player included,
 /// because videos play only there. The values live in the `fullscreen` and `viewer.videos` sections of settings.json.
@@ -128,36 +129,42 @@ export component SettingsPageMultiview inherits VerticalLayout {
         title: "Media Action Bar";
         description: "The buttons in the top-right corner of a medium in fullscreen.";
 
-        SettingsSwitchRow {
-            label: "Show the media action bar";
-            tooltip: "Show a small bar of buttons in the corner of a medium when the pointer comes close to it.";
-            checked <=> root.media-bar-enabled;
+        SettingItem {
+            key: "fullscreen.media_bar.enabled";
+            SettingsSwitchRow {
+                label: "Show the media action bar";
+                tooltip: "Show a small bar of buttons in the corner of a medium when the pointer comes close to it.";
+                checked <=> root.media-bar-enabled;
+            }
         }
 
-        SettingsOptionRow {
-            label: "Reveal distance";
-            description: "How close the pointer must come before the bar appears. 0 = only directly on the bar.";
-            tooltip: "The bar stays hidden while you watch. It appears when the pointer is within this many pixels of the place where the bar would be.";
-            enabled: root.media-bar-enabled;
+        SettingItem {
+            key: "fullscreen.media_bar.reveal_distance_px";
+            SettingsOptionRow {
+                label: "Reveal distance";
+                description: "How close the pointer must come before the bar appears. 0 = only directly on the bar.";
+                tooltip: "The bar stays hidden while you watch. It appears when the pointer is within this many pixels of the place where the bar would be.";
+                enabled: root.media-bar-enabled;
 
-            HorizontalLayout {
-                spacing: 8px;
+                HorizontalLayout {
+                    spacing: 8px;
 
-                Slider {
-                    width: 140px;
-                    minimum: 0;
-                    maximum: 100;
-                    enabled: root.media-bar-enabled;
-                    value: root.media-bar-reveal-distance-px;
-                    changed(v) => { root.media-bar-reveal-distance-px = Math.round(v); }
-                }
+                    Slider {
+                        width: 140px;
+                        minimum: 0;
+                        maximum: 100;
+                        enabled: root.media-bar-enabled;
+                        value: root.media-bar-reveal-distance-px;
+                        changed(v) => { root.media-bar-reveal-distance-px = Math.round(v); }
+                    }
 
-                Text {
-                    text: root.media-bar-reveal-distance-px + " px";
-                    color: root.media-bar-enabled ? Theme.primary : Theme.text-muted;
-                    width: 46px;
-                    vertical-alignment: center;
-                    horizontal-alignment: right;
+                    Text {
+                        text: root.media-bar-reveal-distance-px + " px";
+                        color: root.media-bar-enabled ? Theme.primary : Theme.text-muted;
+                        width: 46px;
+                        vertical-alignment: center;
+                        horizontal-alignment: right;
+                    }
                 }
             }
         }
@@ -174,77 +181,104 @@ export component SettingsPageMultiview inherits VerticalLayout {
             }
         }
 
-        SettingsSwitchRow {
-            indent: 12px;
-            label: "Mute";
-            tooltip: "Mute or unmute a video. Shown on videos only.";
-            enabled: root.media-bar-enabled;
-            checked <=> root.media-bar-show-mute;
+        SettingItem {
+            key: "fullscreen.media_bar.show_mute";
+            SettingsSwitchRow {
+                indent: 12px;
+                label: "Mute";
+                tooltip: "Mute or unmute a video. Shown on videos only.";
+                enabled: root.media-bar-enabled;
+                checked <=> root.media-bar-show-mute;
+            }
         }
 
-        SettingsSwitchRow {
-            indent: 12px;
-            label: "Sticky";
-            tooltip: "Keep a medium in view when the selection changes. Shown when the fullscreen follows the selection of the media view.";
-            enabled: root.media-bar-enabled;
-            checked <=> root.media-bar-show-sticky;
+        SettingItem {
+            key: "fullscreen.media_bar.show_sticky";
+            SettingsSwitchRow {
+                indent: 12px;
+                label: "Sticky";
+                tooltip: "Keep a medium in view when the selection changes. Shown when the fullscreen follows the selection of the media view.";
+                enabled: root.media-bar-enabled;
+                checked <=> root.media-bar-show-sticky;
+            }
         }
 
-        SettingsSwitchRow {
-            indent: 12px;
-            label: "Duplicate";
-            tooltip: "Show the medium a second time, as a tile of its own next to the original. Disabled while the view already shows the maximum number of media.";
-            enabled: root.media-bar-enabled;
-            checked <=> root.media-bar-show-duplicate;
+        SettingItem {
+            key: "fullscreen.media_bar.show_duplicate";
+            SettingsSwitchRow {
+                indent: 12px;
+                label: "Duplicate";
+                tooltip: "Show the medium a second time, as a tile of its own next to the original. Disabled while the view already shows the maximum number of media.";
+                enabled: root.media-bar-enabled;
+                checked <=> root.media-bar-show-duplicate;
+            }
         }
 
-        SettingsSwitchRow {
-            indent: 12px;
-            label: "Open in a background tab";
-            tooltip: "Open the medium in a viewer tab of its own, without leaving the fullscreen.";
-            enabled: root.media-bar-enabled;
-            checked <=> root.media-bar-show-open-as-tab;
+        SettingItem {
+            key: "fullscreen.media_bar.show_open_as_tab";
+            SettingsSwitchRow {
+                indent: 12px;
+                label: "Open in a background tab";
+                tooltip: "Open the medium in a viewer tab of its own, without leaving the fullscreen.";
+                enabled: root.media-bar-enabled;
+                checked <=> root.media-bar-show-open-as-tab;
+            }
         }
 
-        SettingsSwitchRow {
-            indent: 12px;
-            label: "Open with...";
-            tooltip: "A drop-down with the applications that can open the medium, like Open With in the context menu of a medium.";
-            enabled: root.media-bar-enabled;
-            checked <=> root.media-bar-show-open-with;
+        SettingItem {
+            key: "fullscreen.media_bar.show_open_with";
+            SettingsSwitchRow {
+                indent: 12px;
+                label: "Open with...";
+                tooltip: "A drop-down with the applications that can open the medium, like Open With in the context menu of a medium.";
+                enabled: root.media-bar-enabled;
+                checked <=> root.media-bar-show-open-with;
+            }
         }
 
-        SettingsSwitchRow {
-            indent: 12px;
-            label: "Zoom";
-            tooltip: "A button with a zoom slider, for pictures and videos. Ctrl + mouse wheel over a medium zooms without the button.";
-            enabled: root.media-bar-enabled;
-            checked <=> root.media-bar-show-zoom;
+        SettingItem {
+            key: "fullscreen.media_bar.show_zoom";
+            SettingsSwitchRow {
+                indent: 12px;
+                label: "Zoom";
+                tooltip: "A button with a zoom slider, for pictures and videos. Ctrl + mouse wheel over a medium zooms without the button.";
+                enabled: root.media-bar-enabled;
+                checked <=> root.media-bar-show-zoom;
+            }
         }
 
-        SettingsSwitchRow {
-            indent: 12px;
-            label: "Crop";
-            tooltip: "A button that opens the crop tool on images. Save, Undo and Redo appear by themselves while a picture has unsaved changes.";
-            enabled: root.media-bar-enabled;
-            checked <=> root.media-bar-show-crop;
+        SettingItem {
+            key: "fullscreen.media_bar.show_crop";
+            SettingsSwitchRow {
+                indent: 12px;
+                label: "Crop";
+                tooltip: "A button that opens the crop tool on images. Save, Undo and Redo appear by themselves while a picture has unsaved changes.";
+                enabled: root.media-bar-enabled;
+                checked <=> root.media-bar-show-crop;
+            }
         }
 
-        SettingsSwitchRow {
-            indent: 12px;
-            label: "Delete";
-            tooltip: "Delete the medium (to the trash or permanently), after the usual confirmation. The delete key (Settings > Hotkeys) does the same for the selected medium.";
-            enabled: root.media-bar-enabled;
-            checked <=> root.media-bar-show-delete;
+        SettingItem {
+            key: "fullscreen.media_bar.show_delete";
+            SettingsSwitchRow {
+                indent: 12px;
+                label: "Delete";
+                tooltip: "Delete the medium (to the trash or permanently), after the usual confirmation. The delete key (Settings > Hotkeys) does the same for the selected medium.";
+                enabled: root.media-bar-enabled;
+                checked <=> root.media-bar-show-delete;
+            }
         }
 
-        SettingsSwitchRow {
-            indent: 12px;
-            label: "Remove / Close";
-            description: "Removes a medium from the view; on the last medium it closes the fullscreen (or the tab).";
-            tooltip: "Remove the medium from the view. Closes the fullscreen or tab instead when it is the last medium. Esc always closes the fullscreen.";
-            enabled: root.media-bar-enabled;
-            checked <=> root.media-bar-show-remove;
+        SettingItem {
+            key: "fullscreen.media_bar.show_remove";
+            SettingsSwitchRow {
+                indent: 12px;
+                label: "Remove / Close";
+                description: "Removes a medium from the view; on the last medium it closes the fullscreen (or the tab).";
+                tooltip: "Remove the medium from the view. Closes the fullscreen or tab instead when it is the last medium. Esc always closes the fullscreen.";
+                enabled: root.media-bar-enabled;
+                checked <=> root.media-bar-show-remove;
+            }
         }
     }
 
@@ -252,36 +286,42 @@ export component SettingsPageMultiview inherits VerticalLayout {
         title: "Primary Action Bar";
         description: "The buttons for the whole view in the top-left corner of the fullscreen and of a Multiview tab.";
 
-        SettingsSwitchRow {
-            label: "Show the primary action bar";
-            tooltip: "Show a small bar of view-wide buttons in the top-left corner when the pointer comes close to it.";
-            checked <=> root.primary-bar-enabled;
+        SettingItem {
+            key: "fullscreen.primary_bar.enabled";
+            SettingsSwitchRow {
+                label: "Show the primary action bar";
+                tooltip: "Show a small bar of view-wide buttons in the top-left corner when the pointer comes close to it.";
+                checked <=> root.primary-bar-enabled;
+            }
         }
 
-        SettingsOptionRow {
-            label: "Reveal distance";
-            description: "How close the pointer must come before the bar appears. 0 = only directly on the bar.";
-            tooltip: "The bar stays hidden while you watch. It appears when the pointer is within this many pixels of the place where the bar would be.";
-            enabled: root.primary-bar-enabled;
+        SettingItem {
+            key: "fullscreen.primary_bar.reveal_distance_px";
+            SettingsOptionRow {
+                label: "Reveal distance";
+                description: "How close the pointer must come before the bar appears. 0 = only directly on the bar.";
+                tooltip: "The bar stays hidden while you watch. It appears when the pointer is within this many pixels of the place where the bar would be.";
+                enabled: root.primary-bar-enabled;
 
-            HorizontalLayout {
-                spacing: 8px;
+                HorizontalLayout {
+                    spacing: 8px;
 
-                Slider {
-                    width: 140px;
-                    minimum: 0;
-                    maximum: 100;
-                    enabled: root.primary-bar-enabled;
-                    value: root.primary-bar-reveal-distance-px;
-                    changed(v) => { root.primary-bar-reveal-distance-px = Math.round(v); }
-                }
+                    Slider {
+                        width: 140px;
+                        minimum: 0;
+                        maximum: 100;
+                        enabled: root.primary-bar-enabled;
+                        value: root.primary-bar-reveal-distance-px;
+                        changed(v) => { root.primary-bar-reveal-distance-px = Math.round(v); }
+                    }
 
-                Text {
-                    text: root.primary-bar-reveal-distance-px + " px";
-                    color: root.primary-bar-enabled ? Theme.primary : Theme.text-muted;
-                    width: 46px;
-                    vertical-alignment: center;
-                    horizontal-alignment: right;
+                    Text {
+                        text: root.primary-bar-reveal-distance-px + " px";
+                        color: root.primary-bar-enabled ? Theme.primary : Theme.text-muted;
+                        width: 46px;
+                        vertical-alignment: center;
+                        horizontal-alignment: right;
+                    }
                 }
             }
         }
@@ -298,61 +338,82 @@ export component SettingsPageMultiview inherits VerticalLayout {
             }
         }
 
-        SettingsSwitchRow {
-            indent: 12px;
-            label: "Send this view to a background tab";
-            tooltip: "Turn the whole fullscreen into a tab and close the fullscreen. Only shown in a fullscreen that follows the media view.";
-            enabled: root.primary-bar-enabled;
-            checked <=> root.primary-bar-show-send-to-tab;
+        SettingItem {
+            key: "fullscreen.primary_bar.show_send_to_tab";
+            SettingsSwitchRow {
+                indent: 12px;
+                label: "Send this view to a background tab";
+                tooltip: "Turn the whole fullscreen into a tab and close the fullscreen. Only shown in a fullscreen that follows the media view.";
+                enabled: root.primary-bar-enabled;
+                checked <=> root.primary-bar-show-send-to-tab;
+            }
         }
 
-        SettingsSwitchRow {
-            indent: 12px;
-            label: "Close fullscreen / tab";
-            tooltip: "Close the fullscreen, or the tab when the Multiview is shown in a tab. Esc always closes an unpinned fullscreen.";
-            enabled: root.primary-bar-enabled;
-            checked <=> root.primary-bar-show-close;
+        SettingItem {
+            key: "fullscreen.primary_bar.show_close";
+            SettingsSwitchRow {
+                indent: 12px;
+                label: "Close fullscreen / tab";
+                tooltip: "Close the fullscreen, or the tab when the Multiview is shown in a tab. Esc always closes an unpinned fullscreen.";
+                enabled: root.primary-bar-enabled;
+                checked <=> root.primary-bar-show-close;
+            }
         }
 
-        SettingsSwitchRow {
-            indent: 12px;
-            label: "Mute / unmute all videos";
-            tooltip: "Mutes all videos, or unmutes them all when every video is muted. Shown when the Multiview has at least two videos.";
-            enabled: root.primary-bar-enabled;
-            checked <=> root.primary-bar-show-mute-all;
+        SettingItem {
+            key: "fullscreen.primary_bar.show_mute_all";
+            SettingsSwitchRow {
+                indent: 12px;
+                label: "Mute / unmute all videos";
+                tooltip: "Mutes all videos, or unmutes them all when every video is muted. Shown when the Multiview has at least two videos.";
+                enabled: root.primary-bar-enabled;
+                checked <=> root.primary-bar-show-mute-all;
+            }
         }
 
-        SettingsSwitchRow {
-            indent: 12px;
-            label: "Play / pause all videos";
-            tooltip: "Pauses all videos, or starts them all when every video is paused. Shown while the Multiview has a video.";
-            enabled: root.primary-bar-enabled;
-            checked <=> root.primary-bar-show-play-pause-all;
+        SettingItem {
+            key: "fullscreen.primary_bar.show_play_pause_all";
+            SettingsSwitchRow {
+                indent: 12px;
+                label: "Play / pause all videos";
+                tooltip: "Pauses all videos, or starts them all when every video is paused. Shown while the Multiview has a video.";
+                enabled: root.primary-bar-enabled;
+                checked <=> root.primary-bar-show-play-pause-all;
+            }
         }
 
-        SettingsSwitchRow {
-            indent: 12px;
-            label: "Reset the arrangement";
-            tooltip: "Sets all resizers back to the automatic arrangement. Shown with two or more media; disabled while nothing was resized.";
-            enabled: root.primary-bar-enabled;
-            checked <=> root.primary-bar-show-reset-layout;
+        SettingItem {
+            key: "fullscreen.primary_bar.show_reset_layout";
+            SettingsSwitchRow {
+                indent: 12px;
+                label: "Reset the arrangement";
+                tooltip: "Sets all resizers back to the automatic arrangement. Shown with two or more media; disabled while nothing was resized.";
+                enabled: root.primary-bar-enabled;
+                checked <=> root.primary-bar-show-reset-layout;
+            }
         }
 
-        SettingsSwitchRow {
-            indent: 12px;
-            label: "Button: hide the idle mouse cursor";
-            tooltip: "A switch for the setting below, so you can change it without opening the settings.";
-            enabled: root.primary-bar-enabled;
-            checked <=> root.primary-bar-show-hide-cursor;
+        SettingItem {
+            key: "fullscreen.primary_bar.show_hide_cursor";
+            SettingsSwitchRow {
+                indent: 12px;
+                label: "Button: hide the idle mouse cursor";
+                tooltip: "A switch for the setting below, so you can change it without opening the settings.";
+                enabled: root.primary-bar-enabled;
+                checked <=> root.primary-bar-show-hide-cursor;
+            }
         }
 
-        SettingsSwitchRow {
-            indent: 12px;
-            label: "Pin the fullscreen";
-            description: "While pinned, the fullscreen cannot be closed by Esc, double click or its buttons.";
-            tooltip: "Locks the fullscreen against closing by accident. Every attempt to close it makes the bar appear and the pin blink.";
-            enabled: root.primary-bar-enabled;
-            checked <=> root.primary-bar-show-pin;
+        SettingItem {
+            key: "fullscreen.primary_bar.show_pin";
+            SettingsSwitchRow {
+                indent: 12px;
+                label: "Pin the fullscreen";
+                description: "While pinned, the fullscreen cannot be closed by Esc, double click or its buttons.";
+                tooltip: "Locks the fullscreen against closing by accident. Every attempt to close it makes the bar appear and the pin blink.";
+                enabled: root.primary-bar-enabled;
+                checked <=> root.primary-bar-show-pin;
+            }
         }
 
         HorizontalLayout {
@@ -367,47 +428,56 @@ export component SettingsPageMultiview inherits VerticalLayout {
             }
         }
 
-        SettingsSwitchRow {
-            indent: 12px;
-            label: "Hide the mouse cursor when it rests";
-            tooltip: "Hides the cursor over the Multiview (fullscreen and tab) after it has not moved for the time below. It shows again when it moves and is never hidden over other windows. The marks of the selected medium can go with it (below). The button of the primary bar changes this setting too.";
-            checked <=> root.hide-idle-cursor;
+        SettingItem {
+            key: "fullscreen.primary_bar.hide_idle_cursor";
+            SettingsSwitchRow {
+                indent: 12px;
+                label: "Hide the mouse cursor when it rests";
+                tooltip: "Hides the cursor over the Multiview (fullscreen and tab) after it has not moved for the time below. It shows again when it moves and is never hidden over other windows. The marks of the selected medium can go with it (below). The button of the primary bar changes this setting too.";
+                checked <=> root.hide-idle-cursor;
+            }
         }
 
-        SettingsOptionRow {
-            indent: 12px;
-            label: "Hide after";
-            tooltip: "How long the mouse cursor has to rest before it is hidden.";
-            enabled: root.hide-idle-cursor;
+        SettingItem {
+            key: "fullscreen.primary_bar.idle_cursor_ms";
+            SettingsOptionRow {
+                indent: 12px;
+                label: "Hide after";
+                tooltip: "How long the mouse cursor has to rest before it is hidden.";
+                enabled: root.hide-idle-cursor;
 
-            HorizontalLayout {
-                spacing: 8px;
+                HorizontalLayout {
+                    spacing: 8px;
 
-                Slider {
-                    width: 140px;
-                    minimum: 1;
-                    maximum: 30;
-                    enabled: root.hide-idle-cursor;
-                    value: root.idle-cursor-secs;
-                    changed(v) => { root.idle-cursor-secs = Math.round(v); }
-                }
+                    Slider {
+                        width: 140px;
+                        minimum: 1;
+                        maximum: 30;
+                        enabled: root.hide-idle-cursor;
+                        value: root.idle-cursor-secs;
+                        changed(v) => { root.idle-cursor-secs = Math.round(v); }
+                    }
 
-                Text {
-                    text: root.idle-cursor-secs + " s";
-                    color: root.hide-idle-cursor ? Theme.primary : Theme.text-muted;
-                    width: 46px;
-                    vertical-alignment: center;
-                    horizontal-alignment: right;
+                    Text {
+                        text: root.idle-cursor-secs + " s";
+                        color: root.hide-idle-cursor ? Theme.primary : Theme.text-muted;
+                        width: 46px;
+                        vertical-alignment: center;
+                        horizontal-alignment: right;
+                    }
                 }
             }
         }
 
-        SettingsSwitchRow {
-            indent: 12px;
-            label: "Hide the selection marks too";
-            tooltip: "While the resting mouse cursor is hidden, the marks of the selected medium are hidden as well. They show again with the cursor; the keys still act on the selected medium, and a key that does shows them for a moment.";
-            enabled: root.hide-idle-cursor;
-            checked <=> root.hide-selection-with-cursor;
+        SettingItem {
+            key: "fullscreen.primary_bar.hide_selection_with_cursor";
+            SettingsSwitchRow {
+                indent: 12px;
+                label: "Hide the selection marks too";
+                tooltip: "While the resting mouse cursor is hidden, the marks of the selected medium are hidden as well. They show again with the cursor; the keys still act on the selected medium, and a key that does shows them for a moment.";
+                enabled: root.hide-idle-cursor;
+                checked <=> root.hide-selection-with-cursor;
+            }
         }
     }
 
@@ -464,30 +534,39 @@ export component SettingsPageMultiview inherits VerticalLayout {
         title: "Sound";
         description: "Which videos are muted automatically while several videos are shown. A mute you set yourself is never changed.";
 
-        SettingsSwitchRow {
-            label: "Automatic sound control";
-            tooltip: "Mute surplus videos automatically so that only one video plays sound at a time. When off, every video keeps its own sound state.";
-            checked <=> root.sound-auto-control;
-        }
-
-        SettingsOptionRow {
-            label: "The sound belongs to";
-            tooltip: "First video: the leftmost video plays, videos that join start muted. Newest video: a video that joins takes the sound. Selected video: the video you select takes the sound (the leftmost until you select one). Nobody: every video starts muted.";
-            enabled: root.sound-auto-control;
-
-            ComboBox {
-                enabled: root.sound-auto-control;
-                model: ["The first video (leftmost)", "The newest video", "The selected video", "Nobody (all muted)"];
-                current-index <=> root.sound-follows-idx;
+        SettingItem {
+            key: "fullscreen.sound.auto_control";
+            SettingsSwitchRow {
+                label: "Automatic sound control";
+                tooltip: "Mute surplus videos automatically so that only one video plays sound at a time. When off, every video keeps its own sound state.";
+                checked <=> root.sound-auto-control;
             }
         }
 
-        SettingsSwitchRow {
-            indent: 12px;
-            label: "Pass the sound on when its video leaves";
-            tooltip: "When the video that plays sound is removed or deleted, the next video takes over instead of the view falling silent.";
-            enabled: root.sound-auto-control && root.sound-follows-idx != 3;
-            checked <=> root.sound-hand-over;
+        SettingItem {
+            key: "fullscreen.sound.follows";
+            SettingsOptionRow {
+                label: "The sound belongs to";
+                tooltip: "First video: the leftmost video plays, videos that join start muted. Newest video: a video that joins takes the sound. Selected video: the video you select takes the sound (the leftmost until you select one). Nobody: every video starts muted.";
+                enabled: root.sound-auto-control;
+
+                ComboBox {
+                    enabled: root.sound-auto-control;
+                    model: ["The first video (leftmost)", "The newest video", "The selected video", "Nobody (all muted)"];
+                    current-index <=> root.sound-follows-idx;
+                }
+            }
+        }
+
+        SettingItem {
+            key: "fullscreen.sound.hand_over";
+            SettingsSwitchRow {
+                indent: 12px;
+                label: "Pass the sound on when its video leaves";
+                tooltip: "When the video that plays sound is removed or deleted, the next video takes over instead of the view falling silent.";
+                enabled: root.sound-auto-control && root.sound-follows-idx != 3;
+                checked <=> root.sound-hand-over;
+            }
         }
 
         Rectangle {
@@ -527,10 +606,13 @@ export component SettingsPageMultiview inherits VerticalLayout {
         title: "Rating";
         description: "Rate the selected medium with " + root.rating-keys + ", in the fullscreen and in tabs (a single medium needs no selection).";
 
-        SettingsSwitchRow {
-            label: "Show the rating animation";
-            tooltip: "The icon of the new rating appears in the middle of the rated medium and fades out after about a second. The rating itself is always saved, whatever this is set to.";
-            checked <=> root.rating-show-feedback;
+        SettingItem {
+            key: "fullscreen.rating.show_feedback";
+            SettingsSwitchRow {
+                label: "Show the rating animation";
+                tooltip: "The icon of the new rating appears in the middle of the rated medium and fades out after about a second. The rating itself is always saved, whatever this is set to.";
+                checked <=> root.rating-show-feedback;
+            }
         }
     }
 
@@ -538,20 +620,26 @@ export component SettingsPageMultiview inherits VerticalLayout {
         title: "Background";
         description: "The color behind the media in fullscreen.";
 
-        SettingsOptionRow {
-            label: "Fullscreen background";
-            tooltip: "Theme: the background color of the app theme. Same as viewer: the background chosen under Viewer. Custom color: pick any color.";
+        SettingItem {
+            key: "fullscreen.background.source";
+            SettingsOptionRow {
+                label: "Fullscreen background";
+                tooltip: "Theme: the background color of the app theme. Same as viewer: the background chosen under Viewer. Custom color: pick any color.";
 
-            ComboBox {
-                model: ["Theme (automatic)", "Same as viewer background", "Custom color"];
-                current-index <=> root.background-source-idx;
+                SettingItem {
+                    key: "fullscreen.background.color";
+                    ComboBox {
+                        model: ["Theme (automatic)", "Same as viewer background", "Custom color"];
+                        current-index <=> root.background-source-idx;
+                    }
+                }
             }
         }
 
         SettingsOptionRow {
             indent: 12px;
             label: "Custom color";
-            tooltip: "Click to open the color picker. The color applies to the next fullscreen and to one that is open once you save.";
+            tooltip: "Click to open the color picker. The color applies to the next fullscreen and at once to one that is open.";
             enabled: root.background-source-idx == 2;
 
             ColorSwatchButton {

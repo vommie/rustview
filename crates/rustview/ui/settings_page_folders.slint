@@ -1,6 +1,7 @@
 import { CheckBox } from "settings_controls.slint";
 import { Theme } from "styles.slint";
 import { SettingsCard } from "settings_card.slint";
+import { SettingItem } from "settings_item.slint";
 
 export component SettingsPageFolders inherits VerticalLayout {
     spacing: 12px;
@@ -17,29 +18,44 @@ export component SettingsPageFolders inherits VerticalLayout {
         title: "Behavior";
         description: "Configure folder tree startup behavior, navigation persistence, and visibility rules.";
 
-        CheckBox {
-            text: "Auto-reveal and expand remembered folder on startup";
-            checked <=> root.auto-reveal-remembered-folder;
+        SettingItem {
+            key: "folders.auto_reveal_remembered_folder";
+            CheckBox {
+                text: "Auto-reveal and expand remembered folder on startup";
+                checked <=> root.auto-reveal-remembered-folder;
+            }
         }
 
-        CheckBox {
-            text: "Persistent folder tree state (remember expanded nodes)";
-            checked <=> root.persist-folder-tree-state;
+        SettingItem {
+            key: "folders.persist_folder_tree_state";
+            CheckBox {
+                text: "Persistent folder tree state (remember expanded nodes)";
+                checked <=> root.persist-folder-tree-state;
+            }
         }
 
-        CheckBox {
-            text: "Show hidden folders (dot-folders and .hidden file entries)";
-            checked <=> root.show-hidden-folders;
+        SettingItem {
+            key: "folders.show_hidden_folders";
+            CheckBox {
+                text: "Show hidden folders (dot-folders and .hidden file entries)";
+                checked <=> root.show-hidden-folders;
+            }
         }
 
-        CheckBox {
-            text: "Support Linux '.hidden' files for folder visibility (Dolphin / Nautilus standard)";
-            checked <=> root.support-dot-hidden-files;
+        SettingItem {
+            key: "folders.support_dot_hidden_files";
+            CheckBox {
+                text: "Support Linux '.hidden' files for folder visibility (Dolphin / Nautilus standard)";
+                checked <=> root.support-dot-hidden-files;
+            }
         }
 
-        CheckBox {
-            text: "Show deleted/missing folders (grayed out)";
-            checked <=> root.show-deleted-folders;
+        SettingItem {
+            key: "folders.show_deleted_folders";
+            CheckBox {
+                text: "Show deleted/missing folders (grayed out)";
+                checked <=> root.show-deleted-folders;
+            }
         }
     }
 
@@ -48,9 +64,12 @@ export component SettingsPageFolders inherits VerticalLayout {
         title: "Folders Tree";
         description: "Presentation and visual formatting options for the folders tree panel.";
 
-        CheckBox {
-            text: "Show folder metrics (subfolders and file count suffix)";
-            checked <=> root.show-folder-metrics;
+        SettingItem {
+            key: "folders.show_folder_metrics";
+            CheckBox {
+                text: "Show folder metrics (subfolders and file count suffix)";
+                checked <=> root.show-folder-metrics;
+            }
         }
     }
 }

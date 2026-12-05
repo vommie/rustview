@@ -1,5 +1,6 @@
 import { Theme } from "styles.slint";
 import { ToggleSwitch } from "toggle_switch.slint";
+import { ResetArrow } from "settings_item.slint";
 
 /// One format on the File Formats settings page (built by `settings/formats_page.rs`).
 export struct FormatRowView {
@@ -58,7 +59,7 @@ export component SettingsFormatRow inherits Rectangle {
 
     content := HorizontalLayout {
         padding-left: 8px;
-        padding-right: 8px;
+        padding-right: 0px;
         padding-top: 6px;
         padding-bottom: 6px;
         spacing: 12px;
@@ -142,6 +143,17 @@ export component SettingsFormatRow inherits Rectangle {
                 font-weight: root.item.count-is-hidden ? 700 : 400;
                 color: root.item.count-is-hidden ? Theme.accent : Theme.text;
                 horizontal-alignment: right;
+            }
+        }
+
+        // The reset arrow of every option (a format's default is on), in the column of the other pages' arrows.
+        VerticalLayout {
+            alignment: center;
+
+            ResetArrow {
+                changed: !root.item.enabled;
+                default-text: "On";
+                reset => { root.toggled(true); }
             }
         }
     }

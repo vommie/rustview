@@ -9,6 +9,29 @@ The entries before 0.3.82 were reconstructed from the git history (first to last
 
 ## [Unreleased]
 
+### Added
+
+- Settings search: a field at the top of the Settings sidebar finds every option, page, hotkey and file format as you
+  type, forgiving small typos, accents and other words for the same thing ("fullscreen" finds the Multiview options).
+  The results replace the page, grouped by page and card with the matched words marked; the sidebar counts the hits
+  per page and dims pages without any. Up and Down pick a result, Enter or a click opens it: the page opens, the
+  option scrolls into view and flashes, a hotkey or a format narrows its page to it. Ctrl+F focuses the field, Esc
+  clears it and a second Esc closes the window. The field has the focus when the window opens.
+- A reset arrow at the end of every option row puts that option back to its default at once. It is active only while
+  the option differs from its default, and its tooltip names the default.
+- Every page of the Settings sidebar has an icon.
+- The Settings window opens on the page that was shown last (`view.settings_page`).
+
+### Removed
+
+- The held "reset this page" button in the page title, the held "every key back to its default" button of the
+  Hotkeys page and the "Reset to Defaults" button of the crop ratios: the reset arrows of the options replace them
+  (a hotkey's own reset button now shows the same arrow).
+
+### Fixed
+
+- Texts in Settings that still spoke of saving (Hotkeys, Debug) say that changes apply at once.
+
 ## [0.6.19] - 2026-12-03
 
 ### Changed

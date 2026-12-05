@@ -1,11 +1,26 @@
+// The page list of the Settings window (RustCut's sidebar): the search over every page at its top, then one row per page
+// with its symbol. While the search runs each page shows how many hits it has, and a page without any is dimmed. The
+// pages come from Rust (`rustview_core::settings::catalog::Page`, `src/ui/settings_dialog/search/`).
+
 import { Theme } from "styles.slint";
+import { AppIcon, IconId } from "icons.slint";
+import { SmoothScrollArea } from "smooth_scroll_view.slint";
+import { SettingsSearchField } from "settings_search_field.slint";
+import { SettingsPageView, SettingsUi } from "settings_search_ui.slint";
 
 export component SettingsCategoryItem inherits Rectangle {
     in property <string> title: "";
+    in property <IconId> icon: IconId.none;
     in property <bool> is-active: false;
+    // The page's hits while the search runs (0 = none shown) and whether it has none.
+    in property <int> count;
+    in property <bool> dimmed;
     callback clicked();
 
-    height: 34px;
+    // Dimmed through the colors' alpha, never through `opacity` (it would resample the icon).
+    property <float> fade: root.dimmed ? 0.55 : 0;
+
+    height: 32px;
     background: root.is-active ? Theme.surface-selected : (cat-touch.has-hover ? Theme.surface-hover : transparent);
     border-radius: 4px;
 
@@ -14,40 +29,73 @@ export component SettingsCategoryItem inherits Rectangle {
     }
 
     HorizontalLayout {
-        padding-left: 12px;
-        padding-right: 12px;
+        padding-left: 10px;
+        padding-right: 8px;
+        spacing: 8px;
+
+        // The symbol in a fixed 16px column, so every title starts on one edge.
+        VerticalLayout {
+            alignment: center;
+
+            Rectangle {
+                width: 16px;
+                height: 16px;
+
+                AppIcon {
+                    x: (parent.width - self.width) / 2;
+                    y: (parent.height - self.height) / 2;
+                    icon: root.icon;
+                    size: 16px;
+                    color: (root.is-active ? Theme.primary : Theme.text-muted).transparentize(root.fade);
+                }
+            }
+        }
 
         Text {
+            horizontal-stretch: 1;
             text: root.title;
-            color: root.is-active ? Theme.primary : Theme.text;
+            color: (root.is-active ? Theme.primary : Theme.text).transparentize(root.fade);
             font-weight: root.is-active ? 700 : 400;
             font-size: 12px;
             vertical-alignment: center;
+            overflow: elide;
+        }
+
+        if root.count > 0: VerticalLayout {
+            alignment: center;
+
+            Rectangle {
+                height: 16px;
+                min-width: 16px;
+                border-radius: 8px;
+                background: Theme.surface-selected;
+
+                HorizontalLayout {
+                    padding-left: 5px;
+                    padding-right: 5px;
+
+                    Text {
+                        text: root.count;
+                        font-size: 10px;
+                        font-weight: 600;
+                        color: Theme.text;
+                        horizontal-alignment: center;
+                        vertical-alignment: center;
+                    }
+                }
+            }
         }
     }
 }
 
 export component SettingsSidebar inherits Rectangle {
-    width: 200px;
+    width: 216px;
     background: Theme.surface;
 
-    in-out property <int> active-category: 0;
-    in property <[string]> categories: [
-        "General",
-        "Folders",
-        "Appearance & Grid",
-        "Performance & Cache",
-        "File Formats",
-        "Viewer",
-        "Multiview",
-        "Image Edit",
-        "Tags & Ratings",
-        "Hotkeys",
-        "API",
-        "Debug"
-    ];
-
-    callback category-selected(int);
+    in property <int> active-category: 0;
+    out property <bool> search-has-focus: search.has-focus;
+    // Escape in the empty search field: the window closes.
+    callback escape-empty();
 
     // Right border separator line running the full height
     Rectangle {
@@ -57,16 +105,59 @@ export component SettingsSidebar inherits Rectangle {
     }
 
     VerticalLayout {
-        padding: 8px;
-        spacing: 4px;
-        alignment: start;
+        width: parent.width - 1px;
 
-        for cat[idx] in root.categories: SettingsCategoryItem {
-            title: cat;
-            is-active: root.active-category == idx;
-            clicked => {
-                root.active-category = idx;
-                root.category-selected(idx);
+        // The search over every page: at the top, as wide as the page rows, its top on the line of the page title.
+        VerticalLayout {
+            padding-left: 8px;
+            padding-right: 8px;
+            padding-top: 11px;
+            padding-bottom: 3px;
+            spacing: 4px;
+
+            search := SettingsSearchField {
+                text <=> SettingsUi.query;
+                placeholder: "Search every setting";
+                badge: SettingsUi.badge;
+                badge-tooltip: "Settings that match";
+                invalid: SettingsUi.query-error != "";
+                focus-serial: SettingsUi.focus-serial;
+                edited(text) => { SettingsUi.search-edited(text); }
+                step(by) => { SettingsUi.search-step(by); }
+                accepted => { SettingsUi.search-accept(); }
+                escape-empty => { root.escape-empty(); }
+            }
+
+            if SettingsUi.query-error != "": Text {
+                text: SettingsUi.query-error;
+                color: Theme.status-corrupt;
+                font-size: 11px;
+                wrap: word-wrap;
+            }
+        }
+
+        // A window too low for every page scrolls the list.
+        list-scroll := SmoothScrollArea {
+            vertical-stretch: 1;
+            enable-horizontal: false;
+            enable-vertical: true;
+            content-width: self.width;
+            content-height: list.preferred-height;
+
+            list := VerticalLayout {
+                width: list-scroll.width;
+                padding: 8px;
+                spacing: 2px;
+                alignment: start;
+
+                for page[idx] in SettingsUi.pages: SettingsCategoryItem {
+                    title: page.title;
+                    icon: page.icon;
+                    count: page.count;
+                    dimmed: page.dimmed;
+                    is-active: root.active-category == idx && !SettingsUi.searching;
+                    clicked => { SettingsUi.page-picked(idx); }
+                }
             }
         }
     }

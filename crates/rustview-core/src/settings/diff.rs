@@ -521,6 +521,13 @@ impl SettingsDiff {
             changes.push("View: dock (sidebar layout)".to_owned());
         }
 
+        if old.view.settings_page != new.view.settings_page {
+            changes.push(format!(
+                "View: settings_page ({} -> {})",
+                old.view.settings_page, new.view.settings_page
+            ));
+        }
+
         if old.view.video_bar_ab_bubble_open != new.view.video_bar_ab_bubble_open {
             changes.push(format!(
                 "View: video_bar_ab_bubble_open ({} -> {})",

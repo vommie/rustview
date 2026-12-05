@@ -2,6 +2,7 @@ import { Slider } from "settings_controls.slint";
 import { Theme } from "styles.slint";
 import { SettingsCard } from "settings_card.slint";
 import { ToggleSwitch } from "toggle_switch.slint";
+import { SettingItem } from "settings_item.slint";
 
 /// The switch of a row (the tree's mode).
 component TreeSwitch inherits Rectangle {
@@ -35,36 +36,39 @@ export component SettingsPageTagsRatings inherits VerticalLayout {
         title: "Tag History";
         description: "Configure the recently assigned tags history cache.";
 
-        HorizontalLayout {
-            padding-left: 8px;
-            padding-right: 8px;
-            Text {
-                text: "Maximum History Tags to Display";
-                color: Theme.text;
-                vertical-alignment: center;
-                horizontal-stretch: 1;
-            }
+        SettingItem {
+            key: "tags.max_history_tags";
+            HorizontalLayout {
+                padding-left: 8px;
+                padding-right: 8px;
+                Text {
+                    text: "Maximum History Tags to Display";
+                    color: Theme.text;
+                    vertical-alignment: center;
+                    horizontal-stretch: 1;
+                }
 
-            Slider {
-                width: 150px;
-                minimum: 5;
-                maximum: 50;
-                value: root.max-history-tags;
-                changed(v) => { root.max-history-tags = Math.round(v); }
-            }
+                Slider {
+                    width: 150px;
+                    minimum: 5;
+                    maximum: 50;
+                    value: root.max-history-tags;
+                    changed(v) => { root.max-history-tags = Math.round(v); }
+                }
 
-            Text {
-                text: root.max-history-tags + " tags";
-                color: Theme.primary;
-                width: 60px;
-                vertical-alignment: center;
-                horizontal-alignment: right;
+                Text {
+                    text: root.max-history-tags + " tags";
+                    color: Theme.primary;
+                    width: 60px;
+                    vertical-alignment: center;
+                    horizontal-alignment: right;
+                }
             }
         }
 
         HorizontalLayout {
             padding-left: 8px;
-            padding-right: 8px;
+            padding-right: 42px;
 
             Text {
                 text: "Tags are automatically added to the history whenever they are assigned. If the limit is decreased, the oldest entries are trimmed upon saving.";
@@ -79,29 +83,32 @@ export component SettingsPageTagsRatings inherits VerticalLayout {
         title: "Tag Tree Appearance";
         description: "How dense the tag tree in the sidebar is.";
 
-        HorizontalLayout {
-            padding-left: 8px;
-            padding-right: 8px;
-            spacing: 12px;
+        SettingItem {
+            key: "tags.compact_tree";
+            HorizontalLayout {
+                padding-left: 8px;
+                padding-right: 8px;
+                spacing: 12px;
 
-            Text {
-                text: "Compact tag tree";
-                color: Theme.text;
-                vertical-alignment: center;
-                horizontal-stretch: 1;
-            }
+                Text {
+                    text: "Compact tag tree";
+                    color: Theme.text;
+                    vertical-alignment: center;
+                    horizontal-stretch: 1;
+                }
 
-            VerticalLayout {
-                alignment: center;
-                TreeSwitch {
-                    checked <=> root.compact-tree;
+                VerticalLayout {
+                    alignment: center;
+                    TreeSwitch {
+                        checked <=> root.compact-tree;
+                    }
                 }
             }
         }
 
         HorizontalLayout {
             padding-left: 8px;
-            padding-right: 8px;
+            padding-right: 42px;
 
             Text {
                 text: "Dense rows that share one line, in a smaller font (Compact Mode). The tree's context menu (a right click on its free space) switches it too.";

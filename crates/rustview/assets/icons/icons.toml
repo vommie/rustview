@@ -109,8 +109,7 @@ multiview_remove = { tabler = "square-rounded-minus", doc = "Remove a medium fro
 multiview_select_first = { tabler = "hand-click", doc = "Hint: click a medium of the Multiview first (nothing is selected)" }
 tip_hold = { tabler = "hand-click", doc = "Tooltip badge: the element acts only when held (hold to confirm)" }
 hotkey_add = { tabler = "keyboard", doc = "Settings > Hotkeys: press a new key for the action" }
-hotkey_reset = { tabler = "arrow-back-up", doc = "Settings > Hotkeys: back to the default keys of the action" }
-hotkey_reset_all = { tabler = "restore", doc = "Settings > Hotkeys: every key back to its default (held)" }
+hotkey_reset = { tabler = "restore", doc = "Settings > Hotkeys: back to the default keys of the action (the reset arrow of every option)" }
 hotkey_fixed = { tabler = "lock", doc = "Settings > Hotkeys: a key that cannot be changed" }
 volume_on = { tabler = "volume", doc = "Sound on" }
 volume_off = { tabler = "volume-off", doc = "Sound muted" }
@@ -205,3 +204,18 @@ key_left = { tabler = "arrow-left", doc = "The Left arrow key on a key cap" }
 key_right = { tabler = "arrow-right", doc = "The Right arrow key on a key cap" }
 key_up = { tabler = "arrow-up", doc = "The Up arrow key on a key cap" }
 key_down = { tabler = "arrow-down", doc = "The Down arrow key on a key cap" }
+# --- Settings window: the pages of the sidebar and the reset arrow of an option (0.6.20, as RustCut's) ----------------
+page_general = { tabler = "settings", doc = "Settings page General" }
+page_folders = { tabler = "folders", doc = "Settings page Folders" }
+page_appearance = { tabler = "palette", doc = "Settings page Appearance & Grid" }
+page_performance = { tabler = "gauge", doc = "Settings page Performance & Cache" }
+page_formats = { tabler = "files", doc = "Settings page File Formats" }
+page_viewer = { tabler = "eye", doc = "Settings page Viewer" }
+page_multiview = { tabler = "layout-columns", doc = "Settings page Multiview" }
+page_image_edit = { tabler = "crop", doc = "Settings page Image Edit" }
+page_tags = { tabler = "tags", doc = "Settings page Tags & Ratings" }
+page_hotkeys = { tabler = "keyboard", doc = "Settings page Hotkeys" }
+page_api = { tabler = "terminal-2", doc = "Settings page API" }
+page_debug = { tabler = "bug", doc = "Settings page Debug" }
+option_reset = { tabler = "restore", doc = "Put one option back to its default (Settings rows)" }
+search_jump = { tabler = "target-arrow", doc = "Settings search: the hit opens its option on its page" }

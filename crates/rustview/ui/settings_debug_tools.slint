@@ -7,8 +7,9 @@ import { ToolbarButton } from "toolbar_button.slint";
 import { SettingsOptionRow, SettingsSwitchRow } from "settings_option_row.slint";
 import { DebugUi } from "settings_debug_ui.slint";
 import { CheckRow, CommandLine, DebugCard, InfoRow, ToolRow, WrapText } from "settings_debug_parts.slint";
+import { SettingItem } from "settings_item.slint";
 
-/// The log: its level and files (settings, applied with Save) and the log window.
+/// The log: its level and files (settings, applied at once) and the log window.
 export component DebugLogCard inherits DebugCard {
     in-out property <int> log-level-idx;
     in-out property <bool> log-files;
@@ -25,46 +26,55 @@ export component DebugLogCard inherits DebugCard {
     if DebugUi.log-open : VerticalLayout {
         spacing: 4px;
 
-        SettingsOptionRow {
-            label: "Level";
-            description: DebugUi.env-override != ""
-                ? "RUST_LOG=" + DebugUi.env-override + " is set and decides the level while it is."
-                : "How much RustView writes to its log. Applies with Save, without a restart.";
-            enabled: DebugUi.env-override == "";
-
-            ComboBox {
+        SettingItem {
+            key: "debug.log_level";
+            SettingsOptionRow {
+                label: "Level";
+                description: DebugUi.env-override != ""
+                    ? "RUST_LOG=" + DebugUi.env-override + " is set and decides the level while it is."
+                    : "How much RustView writes to its log. Applies at once, without a restart.";
                 enabled: DebugUi.env-override == "";
-                model: ["Errors", "Warnings", "Info", "Debug", "Trace"];
-                current-index <=> root.log-level-idx;
-            }
-        }
 
-        HorizontalLayout {
-            spacing: 4px;
-
-            SettingsSwitchRow {
-                horizontal-stretch: 1;
-                label: "Write log files";
-                description: "rustview.log as it happened and rustview-private.log with names hidden (to share), in " + DebugUi.log-folder + ": a new pair per start, the last 5 are kept.";
-                checked <=> root.log-files;
-            }
-
-            VerticalLayout {
-                alignment: center;
-
-                ToolbarButton {
-                    height: 26px;
-                    icon: IconId.folder-open;
-                    tooltip: "Open the folder of the log files";
-                    clicked => { DebugUi.open-folder("logs"); }
+                ComboBox {
+                    enabled: DebugUi.env-override == "";
+                    model: ["Errors", "Warnings", "Info", "Debug", "Trace"];
+                    current-index <=> root.log-level-idx;
                 }
             }
         }
 
-        SettingsSwitchRow {
-            label: "Detailed mpv log";
-            description: "mpv.log next to them, with every message of the video player (thousands of lines), for videos opened afterwards. mpv's warnings and errors are always in the log.";
-            checked <=> root.mpv-log;
+        SettingItem {
+            key: "debug.log_files";
+            HorizontalLayout {
+                spacing: 4px;
+
+                SettingsSwitchRow {
+                    horizontal-stretch: 1;
+                    label: "Write log files";
+                    description: "rustview.log as it happened and rustview-private.log with names hidden (to share), in " + DebugUi.log-folder + ": a new pair per start, the last 5 are kept.";
+                    checked <=> root.log-files;
+                }
+
+                VerticalLayout {
+                    alignment: center;
+
+                    ToolbarButton {
+                        height: 26px;
+                        icon: IconId.folder-open;
+                        tooltip: "Open the folder of the log files";
+                        clicked => { DebugUi.open-folder("logs"); }
+                    }
+                }
+            }
+        }
+
+        SettingItem {
+            key: "debug.mpv_log";
+            SettingsSwitchRow {
+                label: "Detailed mpv log";
+                description: "mpv.log next to them, with every message of the video player (thousands of lines), for videos opened afterwards. mpv's warnings and errors are always in the log.";
+                checked <=> root.mpv-log;
+            }
         }
     }
 }

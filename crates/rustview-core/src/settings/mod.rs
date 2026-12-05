@@ -1,7 +1,8 @@
+pub mod catalog;
 pub mod diff;
+pub mod finder;
 pub mod memory_budget;
 pub mod obscurer;
-pub mod page_reset;
 pub mod registry;
 pub mod schema;
 pub mod sort_keys;

@@ -205,6 +205,21 @@ impl DebugPageController {
     }
 
     /// Changes the remembered state of the page (open cards, passed lists) and shows it.
+    /// Opens the card `id` (a search hit inside it is jumped to).
+    pub fn open_card(&self, id: &str) {
+        if !self
+            .manager
+            .get()
+            .view
+            .debug_page
+            .open_cards
+            .iter()
+            .any(|card| card == id)
+        {
+            self.change_page_state(|state| state.open_cards.push(id.to_owned()));
+        }
+    }
+
     fn change_page_state(&self, change: impl FnOnce(&mut DebugPageState)) {
         let mut settings = self.manager.get();
         change(&mut settings.view.debug_page);

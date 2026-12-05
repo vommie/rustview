@@ -303,12 +303,6 @@ impl HotkeysPage {
         });
     }
 
-    pub fn reset_all(&mut self, keymap: &mut Keymap) {
-        self.cancel();
-        self.note = None;
-        *keymap = Keymap::default();
-    }
-
     pub fn unbind(&mut self, keymap: &mut Keymap, action: Action, text: &str) {
         self.cancel();
         self.note = None;

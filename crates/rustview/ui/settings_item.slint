@@ -1,0 +1,86 @@
+// One option row of the Settings window with its reset arrow (RustCut's `ResetArrow`, 0.0.128): the arrow is always
+// there at the end of the row, so the column never shifts; it is active while the option differs from its default and
+// puts it back at once (the window saves every change at once). A row reached through the search flashes and scrolls
+// into view.
+
+import { Theme } from "styles.slint";
+import { IconId } from "icons.slint";
+import { ToolbarButton } from "toolbar_button.slint";
+import { SettingsUi } from "settings_search_ui.slint";
+
+export component ResetArrow inherits Rectangle {
+    in property <bool> changed;
+    in property <string> default-text;
+    callback reset();
+
+    width: 26px;
+    height: 24px;
+
+    ToolbarButton {
+        icon: IconId.option-reset;
+        is-enabled: root.changed;
+        tooltip: root.changed
+            ? (root.default-text != "" ? "Back to the default: " + root.default-text : "Back to the default")
+            : (root.default-text != "" ? "At its default: " + root.default-text : "At its default");
+        clicked => { root.reset(); }
+    }
+}
+
+/// Wraps the controls of one option (`@children`) and adds the reset arrow at the end of the row. `resettable: false`
+/// keeps the arrow's place empty (a row without a default, or the second row of a composite option).
+export component SettingItem inherits Rectangle {
+    in property <string> key;
+    in property <bool> resettable: true;
+    /// The arrow is centered on the row; `arrow-top` puts it at the top instead (rows with text under the controls).
+    in property <bool> arrow-top: false;
+
+    property <bool> changed: root.resettable && root.key != "" && SettingsUi.changed(root.key, SettingsUi.revision);
+    property <bool> flashing: root.key != "" && SettingsUi.flash-key == root.key;
+    property <bool> revealed;
+
+    changed flashing => {
+        if !self.flashing {
+            root.revealed = false;
+        }
+    }
+
+    // Scrolls a flashed row into view once it is laid out (a row of a page that was just opened has no place yet).
+    Timer {
+        interval: 30ms;
+        running: root.flashing && !root.revealed;
+        triggered => {
+            root.revealed = true;
+            SettingsUi.reveal-y = root.absolute-position.y;
+            SettingsUi.reveal-height = root.height;
+            SettingsUi.reveal-serial += 1;
+        }
+    }
+
+    border-radius: 4px;
+    background: root.flashing ? Theme.accent.with-alpha(Theme.dark ? 0.22 : 0.30) : transparent;
+    animate background { duration: 420ms; easing: ease-out; }
+
+    HorizontalLayout {
+        spacing: 8px;
+
+        VerticalLayout {
+            horizontal-stretch: 1;
+            @children
+        }
+
+        VerticalLayout {
+            horizontal-stretch: 0;
+            alignment: root.arrow-top ? start : center;
+
+            if root.resettable : ResetArrow {
+                changed: root.changed;
+                default-text: SettingsUi.default-text(root.key);
+                reset => { SettingsUi.reset(root.key); }
+            }
+            if !root.resettable : Rectangle {
+                width: 26px;
+                height: 24px;
+            }
+        }
+    }
+}

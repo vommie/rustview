@@ -1,0 +1,76 @@
+// The Settings window's search and the reset arrows of its options: the state Rust gives the window
+// (`src/ui/settings_dialog/search/`, `src/ui/settings_dialog/option_reset.rs`). The catalog of the options lives in
+// `rustview_core::settings::catalog`; every row names its key there (`SettingItem { key: "..."; }`).
+
+import { IconId } from "icons.slint";
+
+/// One page of the sidebar.
+export struct SettingsPageView {
+    title: string,
+    icon: IconId,
+    /// Its hits while searching (0 otherwise).
+    count: int,
+    /// Searching and nothing on it.
+    dimmed: bool,
+}
+
+/// A piece of a found label: matched pieces are highlighted.
+export struct SearchSegment {
+    text: string,
+    marked: bool,
+}
+
+/// One hit of the search.
+export struct SearchRowView {
+    /// Its place in the order the arrow keys walk.
+    index: int,
+    label: [SearchSegment],
+    help: string,
+    /// The hit the arrow keys stand on (Enter opens it).
+    current: bool,
+}
+
+/// The hits of one card of one page ("Page > Card").
+export struct SearchGroupView {
+    title: string,
+    rows: [SearchRowView],
+}
+
+export global SettingsUi {
+    // --- Search -----------------------------------------------------------------------------------------------------
+    in property <[SettingsPageView]> pages;
+    in-out property <string> query;
+    /// A query is typed: the results take the place of the page.
+    in property <bool> searching;
+    in property <[SearchGroupView]> results;
+    /// The number of hits for the field's badge ("" while not searching).
+    in property <string> badge;
+    /// Shown under the field when the query is refused (too long).
+    in property <string> query-error;
+    /// Ctrl+F: the field takes the focus with its text selected.
+    in-out property <int> focus-serial;
+    callback search-edited(string);
+    callback search-step(int);
+    callback search-accept();
+    callback search-pick(int);
+    callback search-end();
+    callback page-picked(int);
+
+    // --- Reset arrows -----------------------------------------------------------------------------------------------
+    /// Goes up whenever the set of changed options may have changed (the arrows ask again).
+    in property <int> revision;
+    /// The option `key` differs from its default (`revision` only makes the binding ask again).
+    pure callback changed(string /* key */, int /* revision */) -> bool;
+    /// Its default in words ("190 px", "On").
+    pure callback default-text(string /* key */) -> string;
+    callback reset(string /* key */);
+
+    // --- Jump to a hit ----------------------------------------------------------------------------------------------
+    /// The row that was jumped to flashes and scrolls into view.
+    in property <string> flash-key;
+    in property <int> flash-serial;
+    /// A flashed row's place (absolute y and height): the window scrolls it into view when the serial goes up.
+    in-out property <length> reveal-y;
+    in-out property <length> reveal-height;
+    in-out property <int> reveal-serial;
+}

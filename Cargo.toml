@@ -4,7 +4,7 @@ members = ["crates/rustview-core", "crates/rustview"]
 default-members = ["crates/rustview-core", "crates/rustview"]
 
 [workspace.package]
-version = "0.6.19"
+version = "0.6.20"
 edition = "2024"
 # The lowest toolchain known to work: the code uses `AtomicUsize::try_update` (1.95). rust-toolchain.toml pins `stable`.
 rust-version = "1.95"
@@ -45,6 +45,10 @@ file-rotate = "0.8"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 regex = "1"
+# The Settings window's search: accents and special letters folded to ASCII ("é" = "e"), typos measured as optimal
+# string alignment distances.
+deunicode = "1.6"
+strsim = "0.11"
 # The library stores its records with bincode 1: the format is part of the on-disk data and must not change.
 bincode = "1"
 parking_lot = "0.12"

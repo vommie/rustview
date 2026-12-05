@@ -2,6 +2,7 @@ import { AboutSlint } from "std-widgets.slint";
 import { Button, LineEdit, CheckBox, SpinBox } from "settings_controls.slint";
 import { Theme } from "styles.slint";
 import { SettingsCard } from "settings_card.slint";
+import { SettingItem } from "settings_item.slint";
 
 export component SettingsPageGeneral inherits VerticalLayout {
     spacing: 12px;
@@ -21,36 +22,45 @@ export component SettingsPageGeneral inherits VerticalLayout {
         title: "Root Directory";
         description: "Specifies the root directory for your media library. If not set, no folders or media are displayed.";
 
-        HorizontalLayout {
-            padding-left: 8px;
-            padding-right: 8px;
-            spacing: 8px;
+        SettingItem {
+            key: "general.root_folder"; resettable: false;
+            HorizontalLayout {
+                padding-left: 8px;
+                padding-right: 8px;
+                spacing: 8px;
 
-            LineEdit {
-                text: root.root-folder-path;
-                placeholder-text: "No root directory selected";
-                horizontal-stretch: 1;
-                read-only: true;
-            }
+                LineEdit {
+                    text: root.root-folder-path;
+                    placeholder-text: "No root directory selected";
+                    horizontal-stretch: 1;
+                    read-only: true;
+                }
 
-            Button {
-                text: "Browse...";
-                clicked => { root.browse-root-folder(); }
+                Button {
+                    text: "Browse...";
+                    clicked => { root.browse-root-folder(); }
+                }
             }
         }
 
-        CheckBox {
-            text: "Ignore mount points inside the root directory during folder scans";
-            checked <=> root.ignore-nested-mounts;
+        SettingItem {
+            key: "general.ignore_nested_mounts";
+            CheckBox {
+                text: "Ignore mount points inside the root directory during folder scans";
+                checked <=> root.ignore-nested-mounts;
+            }
         }
     }
 
     SettingsCard {
         title: "Session";
 
-        CheckBox {
-            text: "Remember last opened folder on startup";
-            checked <=> root.remember-last-folder;
+        SettingItem {
+            key: "general.remember_last_folder";
+            CheckBox {
+                text: "Remember last opened folder on startup";
+                checked <=> root.remember-last-folder;
+            }
         }
     }
 
@@ -58,34 +68,40 @@ export component SettingsPageGeneral inherits VerticalLayout {
         title: "Confirmations";
         description: "Actions that ask for your confirmation before they run.";
 
-        CheckBox {
-            text: "Confirm before deleting files";
-            checked <=> root.confirm-delete;
+        SettingItem {
+            key: "general.confirm_on_file_delete";
+            CheckBox {
+                text: "Confirm before deleting files";
+                checked <=> root.confirm-delete;
+            }
+        }
+
+        SettingItem {
+            key: "general.confirm_open_file_count";
+            HorizontalLayout {
+                padding-left: 8px;
+                padding-right: 8px;
+                spacing: 8px;
+
+                Text {
+                    text: "Confirm before opening this many files at once or more";
+                    color: Theme.text;
+                    vertical-alignment: center;
+                    horizontal-stretch: 1;
+                    wrap: word-wrap;
+                }
+
+                SpinBox {
+                    minimum: 2;
+                    maximum: 500;
+                    value <=> root.confirm-open-file-count;
+                }
+            }
         }
 
         HorizontalLayout {
             padding-left: 8px;
-            padding-right: 8px;
-            spacing: 8px;
-
-            Text {
-                text: "Confirm before opening this many files at once or more";
-                color: Theme.text;
-                vertical-alignment: center;
-                horizontal-stretch: 1;
-                wrap: word-wrap;
-            }
-
-            SpinBox {
-                minimum: 2;
-                maximum: 500;
-                value <=> root.confirm-open-file-count;
-            }
-        }
-
-        HorizontalLayout {
-            padding-left: 8px;
-            padding-right: 8px;
+            padding-right: 42px;
 
             Text {
                 text: "Applies to Open, Open With, Open in File Manager and Open in (Background) Tabs. Open in Fullscreen has its own limit and never asks.";
@@ -95,30 +111,33 @@ export component SettingsPageGeneral inherits VerticalLayout {
             }
         }
 
-        HorizontalLayout {
-            padding-left: 8px;
-            padding-right: 8px;
-            spacing: 8px;
+        SettingItem {
+            key: "general.hold_to_confirm_ms";
+            HorizontalLayout {
+                padding-left: 8px;
+                padding-right: 8px;
+                spacing: 8px;
 
-            Text {
-                text: "Hold to confirm (milliseconds)";
-                color: Theme.text;
-                vertical-alignment: center;
-                horizontal-stretch: 1;
-                wrap: word-wrap;
-            }
+                Text {
+                    text: "Hold to confirm (milliseconds)";
+                    color: Theme.text;
+                    vertical-alignment: center;
+                    horizontal-stretch: 1;
+                    wrap: word-wrap;
+                }
 
-            SpinBox {
-                minimum: 0;
-                maximum: 5000;
-                step-size: 100;
-                value <=> root.hold-to-confirm-ms;
+                SpinBox {
+                    minimum: 0;
+                    maximum: 5000;
+                    step-size: 100;
+                    value <=> root.hold-to-confirm-ms;
+                }
             }
         }
 
         HorizontalLayout {
             padding-left: 8px;
-            padding-right: 8px;
+            padding-right: 42px;
 
             Text {
                 text: "Buttons and menu entries that reset or discard something act only after they were held this long; their tooltip says so. 0 = a click is enough.";
@@ -135,7 +154,7 @@ export component SettingsPageGeneral inherits VerticalLayout {
 
         HorizontalLayout {
             padding-left: 8px;
-            padding-right: 8px;
+            padding-right: 42px;
 
             Text {
                 text: "The user interface is built with Slint by SixtyFPS GmbH, used here under the GPL-3.0. Videos play through mpv and FFmpeg. Icons: Tabler Icons (MIT).\n\nThe built program as a whole is under the GPL-3.0, because it links libmpv and FFmpeg. License notices: /usr/share/licenses/rustview/ATTRIBUTION.md";

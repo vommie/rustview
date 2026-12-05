@@ -7,6 +7,7 @@ import { DebugUi } from "settings_debug_ui.slint";
 import { DebugCard, WrapText } from "settings_debug_parts.slint";
 import { DebugChecks } from "settings_debug_checks.slint";
 import { DebugLogCard, DebugReportCard, DebugRuntimeCard, DebugStartupCard, DebugToolsCard } from "settings_debug_tools.slint";
+import { SettingItem } from "settings_item.slint";
 
 export component SettingsPageDebug inherits VerticalLayout {
     spacing: 12px;
@@ -41,9 +42,12 @@ export component SettingsPageDebug inherits VerticalLayout {
         if DebugUi.privacy-open : VerticalLayout {
             spacing: 6px;
 
-            CheckBox {
-                text: "Obfuscate sensitive details like tag names and file paths in logs";
-                checked <=> root.obfuscate-logs;
+            SettingItem {
+                key: "debug.obfuscate_logs";
+                CheckBox {
+                    text: "Obfuscate sensitive details like tag names and file paths in logs";
+                    checked <=> root.obfuscate-logs;
+                }
             }
 
             WrapText {

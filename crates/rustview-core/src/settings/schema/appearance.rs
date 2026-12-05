@@ -252,6 +252,9 @@ pub struct ViewSettings {
     /// remembered for the next videos and the next start).
     pub video_bar_ab_bubble_open: bool,
 
+    /// Added in 0.6.20: the page the Settings window opens on (the last one shown; `catalog::Page::id`).
+    pub settings_page: String,
+
     /// Added in 0.6.14: the sidebars as a dock like `RustCut`'s (groups of panel tabs, rail, maximized and held groups;
     /// the app's `ui::dock::persist` owns the shape). `None` in older files: the dock starts from the fields above.
     pub dock: Option<serde_json::Value>,
@@ -299,6 +302,7 @@ impl Default for ViewSettings {
             debug_page: super::DebugPageState::default(),
             log_window: super::LogWindowState::default(),
             video_bar_ab_bubble_open: DEFAULT_VIDEO_BAR_AB_BUBBLE_OPEN,
+            settings_page: "general".to_owned(),
             dock: None,
         }
     }

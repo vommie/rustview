@@ -8,6 +8,7 @@ pub mod library;
 pub mod logging;
 pub mod media;
 pub mod query;
+pub mod search;
 pub mod settings;
 pub mod system;
 pub mod telemetry;

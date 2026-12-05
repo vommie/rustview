@@ -1,6 +1,7 @@
 import { Slider, CheckBox, ComboBox, SegmentedChoice } from "settings_controls.slint";
 import { Theme } from "styles.slint";
 import { SettingsCard } from "settings_card.slint";
+import { SettingItem } from "settings_item.slint";
 
 export component SettingsPageAppearance inherits VerticalLayout {
     spacing: 12px;
@@ -40,21 +41,24 @@ export component SettingsPageAppearance inherits VerticalLayout {
         title: "Theme";
         description: "Dark or light. System follows KDE's color scheme (System Settings > Colors), also when it changes while RustView runs.";
 
-        HorizontalLayout {
-            padding-left: 8px;
-            padding-right: 8px;
-            spacing: 8px;
+        SettingItem {
+            key: "appearance.theme";
+            HorizontalLayout {
+                padding-left: 8px;
+                padding-right: 8px;
+                spacing: 8px;
 
-            Text {
-                text: "Colors";
-                color: Theme.text;
-                vertical-alignment: center;
-                horizontal-stretch: 1;
-            }
+                Text {
+                    text: "Colors";
+                    color: Theme.text;
+                    vertical-alignment: center;
+                    horizontal-stretch: 1;
+                }
 
-            SegmentedChoice {
-                items: ["System", "Dark", "Light"];
-                current <=> root.theme-idx;
+                SegmentedChoice {
+                    items: ["System", "Dark", "Light"];
+                    current <=> root.theme-idx;
+                }
             }
         }
     }
@@ -62,56 +66,68 @@ export component SettingsPageAppearance inherits VerticalLayout {
     SettingsCard {
         title: "Grid & Thumbnail Presentation";
 
-        HorizontalLayout {
-            padding-left: 8px;
-            padding-right: 8px;
-            Text {
-                text: "Default Thumbnail Width";
-                color: Theme.text;
-                vertical-alignment: center;
-                horizontal-stretch: 1;
-            }
-            Slider {
-                width: 140px;
-                minimum: 80;
-                maximum: 400;
-                value: root.default-thumb-size;
-                changed(v) => { root.default-thumb-size = Math.round(v); }
-            }
-            Text {
-                text: root.default-thumb-size + "px";
-                color: Theme.primary;
-                width: 50px;
-                vertical-alignment: center;
-                horizontal-alignment: right;
-            }
-        }
-
-        HorizontalLayout {
-            padding-left: 8px;
-            padding-right: 8px;
-            spacing: 8px;
-            Text {
-                text: "Thumbnail Aspect Ratio";
-                color: Theme.text;
-                vertical-alignment: center;
-                horizontal-stretch: 1;
-            }
-
-            ComboBox {
-                model: ["1:1 (Square)", "4:3 (Standard)", "5:4 (Landscape)", "16:9 (Widescreen)", "3:4 (Portrait)", "4:5 (Portrait)", "9:16 (Tall Portrait)"];
-                current-index <=> root.thumb-aspect-idx;
+        SettingItem {
+            key: "appearance.default_thumbnail_size";
+            HorizontalLayout {
+                padding-left: 8px;
+                padding-right: 8px;
+                Text {
+                    text: "Default Thumbnail Width";
+                    color: Theme.text;
+                    vertical-alignment: center;
+                    horizontal-stretch: 1;
+                }
+                Slider {
+                    width: 140px;
+                    minimum: 80;
+                    maximum: 400;
+                    value: root.default-thumb-size;
+                    changed(v) => { root.default-thumb-size = Math.round(v); }
+                }
+                Text {
+                    text: root.default-thumb-size + "px";
+                    color: Theme.primary;
+                    width: 50px;
+                    vertical-alignment: center;
+                    horizontal-alignment: right;
+                }
             }
         }
 
-        CheckBox {
-            text: "Display filenames below tiles";
-            checked <=> root.show-filenames;
+        SettingItem {
+            key: "appearance.thumbnail_aspect_ratio";
+            HorizontalLayout {
+                padding-left: 8px;
+                padding-right: 8px;
+                spacing: 8px;
+                Text {
+                    text: "Thumbnail Aspect Ratio";
+                    color: Theme.text;
+                    vertical-alignment: center;
+                    horizontal-stretch: 1;
+                }
+
+                ComboBox {
+                    model: ["1:1 (Square)", "4:3 (Standard)", "5:4 (Landscape)", "16:9 (Widescreen)", "3:4 (Portrait)", "4:5 (Portrait)", "9:16 (Tall Portrait)"];
+                    current-index <=> root.thumb-aspect-idx;
+                }
+            }
         }
 
-        CheckBox {
-            text: "Enable hover video preview animation (YouTube-style)";
-            checked <=> root.enable-hover-previews;
+        SettingItem {
+            key: "appearance.show_filenames";
+            CheckBox {
+                text: "Display filenames below tiles";
+                checked <=> root.show-filenames;
+            }
+        }
+
+        SettingItem {
+            key: "appearance.enable_hover_previews";
+            CheckBox {
+                text: "Enable hover video preview animation (YouTube-style)";
+                checked <=> root.enable-hover-previews;
+            }
         }
     }
 
@@ -119,45 +135,63 @@ export component SettingsPageAppearance inherits VerticalLayout {
         title: "Thumbnail Badges";
         description: "Choose which badges are drawn on top of thumbnails and how they behave when a thumbnail is too small for all of them.";
 
-        CheckBox {
-            text: "Show colored rating badge overlay";
-            checked <=> root.show-rating-badge;
-        }
-
-        CheckBox {
-            text: "Show tag indicator overlay";
-            checked <=> root.show-tag-badge;
-        }
-
-        CheckBox {
-            text: "Show media type / status badge on thumbnails (Video / Image / Folder, Missing, Hidden)";
-            checked <=> root.show-media-type-badges;
-        }
-
-        CheckBox {
-            text: "Show ANIM badge on animated pictures (GIF, APNG, WebP, AVIF sequences)";
-            checked <=> root.show-animated-badge;
-        }
-
-        CheckBox {
-            text: "Show duration badge on thumbnails (video)";
-            checked <=> root.show-duration-badge;
-        }
-
-        HorizontalLayout {
-            padding-left: 8px;
-            padding-right: 8px;
-            spacing: 8px;
-            Text {
-                text: "When thumbnail space is insufficient";
-                color: Theme.text;
-                vertical-alignment: center;
-                horizontal-stretch: 1;
+        SettingItem {
+            key: "appearance.show_ratings_overlay";
+            CheckBox {
+                text: "Show colored rating badge overlay";
+                checked <=> root.show-rating-badge;
             }
+        }
 
-            ComboBox {
-                model: ["Hide badges", "Wrap badges"];
-                current-index <=> root.thumbnail-badge-overflow-idx;
+        SettingItem {
+            key: "appearance.show_tags_overlay";
+            CheckBox {
+                text: "Show tag indicator overlay";
+                checked <=> root.show-tag-badge;
+            }
+        }
+
+        SettingItem {
+            key: "appearance.show_media_type_badges";
+            CheckBox {
+                text: "Show media type / status badge on thumbnails (Video / Image / Folder, Missing, Hidden)";
+                checked <=> root.show-media-type-badges;
+            }
+        }
+
+        SettingItem {
+            key: "appearance.show_animated_badge";
+            CheckBox {
+                text: "Show ANIM badge on animated pictures (GIF, APNG, WebP, AVIF sequences)";
+                checked <=> root.show-animated-badge;
+            }
+        }
+
+        SettingItem {
+            key: "appearance.show_duration_badge";
+            CheckBox {
+                text: "Show duration badge on thumbnails (video)";
+                checked <=> root.show-duration-badge;
+            }
+        }
+
+        SettingItem {
+            key: "appearance.thumbnail_badge_overflow";
+            HorizontalLayout {
+                padding-left: 8px;
+                padding-right: 8px;
+                spacing: 8px;
+                Text {
+                    text: "When thumbnail space is insufficient";
+                    color: Theme.text;
+                    vertical-alignment: center;
+                    horizontal-stretch: 1;
+                }
+
+                ComboBox {
+                    model: ["Hide badges", "Wrap badges"];
+                    current-index <=> root.thumbnail-badge-overflow-idx;
+                }
             }
         }
     }
@@ -166,153 +200,171 @@ export component SettingsPageAppearance inherits VerticalLayout {
         title: "Grid Items Layout";
         description: "Customize spacing, padding, borders, and corner rounding for media items in the Grid View.";
 
-        HorizontalLayout {
-            padding-left: 8px;
-            padding-right: 8px;
-            Text {
-                text: "Horizontal Item Padding (Left / Right)";
-                color: Theme.text;
-                vertical-alignment: center;
-                horizontal-stretch: 1;
-            }
-            Slider {
-                width: 140px;
-                minimum: 0;
-                maximum: 32;
-                value: root.grid-item-padding-h;
-                changed(v) => { root.grid-item-padding-h = Math.round(v); }
-            }
-            Text {
-                text: root.grid-item-padding-h + "px";
-                color: Theme.primary;
-                width: 50px;
-                vertical-alignment: center;
-                horizontal-alignment: right;
-            }
-        }
-
-        HorizontalLayout {
-            padding-left: 8px;
-            padding-right: 8px;
-            Text {
-                text: "Vertical Item Padding (Top / Bottom)";
-                color: Theme.text;
-                vertical-alignment: center;
-                horizontal-stretch: 1;
-            }
-            Slider {
-                width: 140px;
-                minimum: 0;
-                maximum: 32;
-                value: root.grid-item-padding-v;
-                changed(v) => { root.grid-item-padding-v = Math.round(v); }
-            }
-            Text {
-                text: root.grid-item-padding-v + "px";
-                color: Theme.primary;
-                width: 50px;
-                vertical-alignment: center;
-                horizontal-alignment: right;
+        SettingItem {
+            key: "appearance.grid_item_padding_horizontal";
+            HorizontalLayout {
+                padding-left: 8px;
+                padding-right: 8px;
+                Text {
+                    text: "Horizontal Item Padding (Left / Right)";
+                    color: Theme.text;
+                    vertical-alignment: center;
+                    horizontal-stretch: 1;
+                }
+                Slider {
+                    width: 140px;
+                    minimum: 0;
+                    maximum: 32;
+                    value: root.grid-item-padding-h;
+                    changed(v) => { root.grid-item-padding-h = Math.round(v); }
+                }
+                Text {
+                    text: root.grid-item-padding-h + "px";
+                    color: Theme.primary;
+                    width: 50px;
+                    vertical-alignment: center;
+                    horizontal-alignment: right;
+                }
             }
         }
 
-        HorizontalLayout {
-            padding-left: 8px;
-            padding-right: 8px;
-            Text {
-                text: "Spacing Between Items";
-                color: Theme.text;
-                vertical-alignment: center;
-                horizontal-stretch: 1;
-            }
-            Slider {
-                width: 140px;
-                minimum: 0;
-                maximum: 48;
-                value: root.grid-spacing;
-                changed(v) => { root.grid-spacing = Math.round(v); }
-            }
-            Text {
-                text: root.grid-spacing + "px";
-                color: Theme.primary;
-                width: 50px;
-                vertical-alignment: center;
-                horizontal-alignment: right;
-            }
-        }
-
-        HorizontalLayout {
-            padding-left: 8px;
-            padding-right: 8px;
-            Text {
-                text: "Outer Grid Padding";
-                color: Theme.text;
-                vertical-alignment: center;
-                horizontal-stretch: 1;
-            }
-            Slider {
-                width: 140px;
-                minimum: 0;
-                maximum: 48;
-                value: root.grid-padding;
-                changed(v) => { root.grid-padding = Math.round(v); }
-            }
-            Text {
-                text: root.grid-padding + "px";
-                color: Theme.primary;
-                width: 50px;
-                vertical-alignment: center;
-                horizontal-alignment: right;
+        SettingItem {
+            key: "appearance.grid_item_padding_vertical";
+            HorizontalLayout {
+                padding-left: 8px;
+                padding-right: 8px;
+                Text {
+                    text: "Vertical Item Padding (Top / Bottom)";
+                    color: Theme.text;
+                    vertical-alignment: center;
+                    horizontal-stretch: 1;
+                }
+                Slider {
+                    width: 140px;
+                    minimum: 0;
+                    maximum: 32;
+                    value: root.grid-item-padding-v;
+                    changed(v) => { root.grid-item-padding-v = Math.round(v); }
+                }
+                Text {
+                    text: root.grid-item-padding-v + "px";
+                    color: Theme.primary;
+                    width: 50px;
+                    vertical-alignment: center;
+                    horizontal-alignment: right;
+                }
             }
         }
 
-        HorizontalLayout {
-            padding-left: 8px;
-            padding-right: 8px;
-            Text {
-                text: "Tile Border Width";
-                color: Theme.text;
-                vertical-alignment: center;
-                horizontal-stretch: 1;
-            }
-            Slider {
-                width: 140px;
-                minimum: 0;
-                maximum: 6;
-                value: root.grid-item-border-width;
-                changed(v) => { root.grid-item-border-width = Math.round(v); }
-            }
-            Text {
-                text: root.grid-item-border-width == 0 ? "0px (None)" : (root.grid-item-border-width + "px");
-                color: Theme.primary;
-                width: 75px;
-                vertical-alignment: center;
-                horizontal-alignment: right;
+        SettingItem {
+            key: "appearance.grid_spacing";
+            HorizontalLayout {
+                padding-left: 8px;
+                padding-right: 8px;
+                Text {
+                    text: "Spacing Between Items";
+                    color: Theme.text;
+                    vertical-alignment: center;
+                    horizontal-stretch: 1;
+                }
+                Slider {
+                    width: 140px;
+                    minimum: 0;
+                    maximum: 48;
+                    value: root.grid-spacing;
+                    changed(v) => { root.grid-spacing = Math.round(v); }
+                }
+                Text {
+                    text: root.grid-spacing + "px";
+                    color: Theme.primary;
+                    width: 50px;
+                    vertical-alignment: center;
+                    horizontal-alignment: right;
+                }
             }
         }
 
-        HorizontalLayout {
-            padding-left: 8px;
-            padding-right: 8px;
-            Text {
-                text: "Tile Corner Radius";
-                color: Theme.text;
-                vertical-alignment: center;
-                horizontal-stretch: 1;
+        SettingItem {
+            key: "appearance.grid_padding";
+            HorizontalLayout {
+                padding-left: 8px;
+                padding-right: 8px;
+                Text {
+                    text: "Outer Grid Padding";
+                    color: Theme.text;
+                    vertical-alignment: center;
+                    horizontal-stretch: 1;
+                }
+                Slider {
+                    width: 140px;
+                    minimum: 0;
+                    maximum: 48;
+                    value: root.grid-padding;
+                    changed(v) => { root.grid-padding = Math.round(v); }
+                }
+                Text {
+                    text: root.grid-padding + "px";
+                    color: Theme.primary;
+                    width: 50px;
+                    vertical-alignment: center;
+                    horizontal-alignment: right;
+                }
             }
-            Slider {
-                width: 140px;
-                minimum: 0;
-                maximum: 24;
-                value: root.grid-item-corner-radius;
-                changed(v) => { root.grid-item-corner-radius = Math.round(v); }
+        }
+
+        SettingItem {
+            key: "appearance.grid_item_border_width";
+            HorizontalLayout {
+                padding-left: 8px;
+                padding-right: 8px;
+                Text {
+                    text: "Tile Border Width";
+                    color: Theme.text;
+                    vertical-alignment: center;
+                    horizontal-stretch: 1;
+                }
+                Slider {
+                    width: 140px;
+                    minimum: 0;
+                    maximum: 6;
+                    value: root.grid-item-border-width;
+                    changed(v) => { root.grid-item-border-width = Math.round(v); }
+                }
+                Text {
+                    text: root.grid-item-border-width == 0 ? "0px (None)" : (root.grid-item-border-width + "px");
+                    color: Theme.primary;
+                    width: 75px;
+                    vertical-alignment: center;
+                    horizontal-alignment: right;
+                }
             }
-            Text {
-                text: root.grid-item-corner-radius == 0 ? "0px (Square)" : (root.grid-item-corner-radius + "px");
-                color: Theme.primary;
-                width: 75px;
-                vertical-alignment: center;
-                horizontal-alignment: right;
+        }
+
+        SettingItem {
+            key: "appearance.grid_item_corner_radius";
+            HorizontalLayout {
+                padding-left: 8px;
+                padding-right: 8px;
+                Text {
+                    text: "Tile Corner Radius";
+                    color: Theme.text;
+                    vertical-alignment: center;
+                    horizontal-stretch: 1;
+                }
+                Slider {
+                    width: 140px;
+                    minimum: 0;
+                    maximum: 24;
+                    value: root.grid-item-corner-radius;
+                    changed(v) => { root.grid-item-corner-radius = Math.round(v); }
+                }
+                Text {
+                    text: root.grid-item-corner-radius == 0 ? "0px (Square)" : (root.grid-item-corner-radius + "px");
+                    color: Theme.primary;
+                    width: 75px;
+                    vertical-alignment: center;
+                    horizontal-alignment: right;
+                }
             }
         }
     }
@@ -321,33 +373,39 @@ export component SettingsPageAppearance inherits VerticalLayout {
         title: "Tooltips";
         description: "Configure application-wide hover tooltip behavior and display delay.";
 
-        CheckBox {
-            text: "Enable hover tooltips across application";
-            checked <=> root.enable-tooltips;
+        SettingItem {
+            key: "appearance.enable_tooltips";
+            CheckBox {
+                text: "Enable hover tooltips across application";
+                checked <=> root.enable-tooltips;
+            }
         }
 
-        if root.enable-tooltips : HorizontalLayout {
-            padding-left: 8px;
-            padding-right: 8px;
-            Text {
-                text: "Tooltip Display Delay";
-                color: Theme.text;
-                vertical-alignment: center;
-                horizontal-stretch: 1;
-            }
-            Slider {
-                width: 140px;
-                minimum: 50;
-                maximum: 1500;
-                value: root.tooltip-delay-ms;
-                changed(v) => { root.tooltip-delay-ms = Math.round(v / 25) * 25; }
-            }
-            Text {
-                text: root.tooltip-delay-ms + " ms";
-                color: Theme.primary;
-                width: 60px;
-                vertical-alignment: center;
-                horizontal-alignment: right;
+        if root.enable-tooltips : SettingItem {
+            key: "appearance.tooltip_delay_ms";
+            HorizontalLayout {
+                padding-left: 8px;
+                padding-right: 8px;
+                Text {
+                    text: "Tooltip Display Delay";
+                    color: Theme.text;
+                    vertical-alignment: center;
+                    horizontal-stretch: 1;
+                }
+                Slider {
+                    width: 140px;
+                    minimum: 50;
+                    maximum: 1500;
+                    value: root.tooltip-delay-ms;
+                    changed(v) => { root.tooltip-delay-ms = Math.round(v / 25) * 25; }
+                }
+                Text {
+                    text: root.tooltip-delay-ms + " ms";
+                    color: Theme.primary;
+                    width: 60px;
+                    vertical-alignment: center;
+                    horizontal-alignment: right;
+                }
             }
         }
     }
@@ -356,64 +414,73 @@ export component SettingsPageAppearance inherits VerticalLayout {
         title: "Type-Ahead Find";
         description: "Type the beginning of a file or folder name in the Browse view (grid or table) to jump to it, without any visible input. Not active while a text field has the focus or a dialog is open.";
 
-        CheckBox {
-            text: "Enable type-ahead find";
-            checked <=> root.type-ahead-enabled;
+        SettingItem {
+            key: "appearance.type_ahead_enabled";
+            CheckBox {
+                text: "Enable type-ahead find";
+                checked <=> root.type-ahead-enabled;
+            }
+        }
+
+        if root.type-ahead-enabled : SettingItem {
+            key: "appearance.type_ahead_timeout_ms";
+            HorizontalLayout {
+                padding-left: 8px;
+                padding-right: 8px;
+                Text {
+                    text: "Keep typing within (search timeout)";
+                    color: Theme.text;
+                    vertical-alignment: center;
+                    horizontal-stretch: 1;
+                }
+                Slider {
+                    width: 140px;
+                    minimum: 300;
+                    maximum: 3000;
+                    value: root.type-ahead-timeout-ms;
+                    changed(v) => { root.type-ahead-timeout-ms = Math.round(v / 50) * 50; }
+                }
+                Text {
+                    text: root.type-ahead-timeout-ms + " ms";
+                    color: Theme.primary;
+                    width: 60px;
+                    vertical-alignment: center;
+                    horizontal-alignment: right;
+                }
+            }
+        }
+
+        if root.type-ahead-enabled : SettingItem {
+            key: "appearance.type_ahead_new_search_gap_ms";
+            HorizontalLayout {
+                padding-left: 8px;
+                padding-right: 8px;
+                Text {
+                    text: "Start a new search after a pause of";
+                    color: Theme.text;
+                    vertical-alignment: center;
+                    horizontal-stretch: 1;
+                }
+                Slider {
+                    width: 140px;
+                    minimum: 0;
+                    maximum: 1500;
+                    value: root.type-ahead-new-search-gap-ms;
+                    changed(v) => { root.type-ahead-new-search-gap-ms = Math.round(v / 50) * 50; }
+                }
+                Text {
+                    text: root.type-ahead-new-search-gap-ms == 0 ? "Off" : (root.type-ahead-new-search-gap-ms + " ms");
+                    color: Theme.primary;
+                    width: 60px;
+                    vertical-alignment: center;
+                    horizontal-alignment: right;
+                }
+            }
         }
 
         if root.type-ahead-enabled : HorizontalLayout {
             padding-left: 8px;
-            padding-right: 8px;
-            Text {
-                text: "Keep typing within (search timeout)";
-                color: Theme.text;
-                vertical-alignment: center;
-                horizontal-stretch: 1;
-            }
-            Slider {
-                width: 140px;
-                minimum: 300;
-                maximum: 3000;
-                value: root.type-ahead-timeout-ms;
-                changed(v) => { root.type-ahead-timeout-ms = Math.round(v / 50) * 50; }
-            }
-            Text {
-                text: root.type-ahead-timeout-ms + " ms";
-                color: Theme.primary;
-                width: 60px;
-                vertical-alignment: center;
-                horizontal-alignment: right;
-            }
-        }
-
-        if root.type-ahead-enabled : HorizontalLayout {
-            padding-left: 8px;
-            padding-right: 8px;
-            Text {
-                text: "Start a new search after a pause of";
-                color: Theme.text;
-                vertical-alignment: center;
-                horizontal-stretch: 1;
-            }
-            Slider {
-                width: 140px;
-                minimum: 0;
-                maximum: 1500;
-                value: root.type-ahead-new-search-gap-ms;
-                changed(v) => { root.type-ahead-new-search-gap-ms = Math.round(v / 50) * 50; }
-            }
-            Text {
-                text: root.type-ahead-new-search-gap-ms == 0 ? "Off" : (root.type-ahead-new-search-gap-ms + " ms");
-                color: Theme.primary;
-                width: 60px;
-                vertical-alignment: center;
-                horizontal-alignment: right;
-            }
-        }
-
-        if root.type-ahead-enabled : HorizontalLayout {
-            padding-left: 8px;
-            padding-right: 8px;
+            padding-right: 42px;
 
             Text {
                 text: "A typed letter that continues no name starts a new search after that pause, and is ignored as a typo when typed faster. Off = always a typo.";
@@ -422,54 +489,69 @@ export component SettingsPageAppearance inherits VerticalLayout {
             }
         }
 
-        if root.type-ahead-enabled : CheckBox {
-            text: "Also find folders";
-            checked <=> root.type-ahead-include-folders;
+        if root.type-ahead-enabled : SettingItem {
+            key: "appearance.type_ahead_include_folders";
+            CheckBox {
+                text: "Also find folders";
+                checked <=> root.type-ahead-include-folders;
+            }
         }
 
-        if root.type-ahead-enabled : CheckBox {
-            text: "Repeating a letter cycles through the names that start with it";
-            checked <=> root.type-ahead-cycle-repeated-keys;
+        if root.type-ahead-enabled : SettingItem {
+            key: "appearance.type_ahead_cycle_repeated_keys";
+            CheckBox {
+                text: "Repeating a letter cycles through the names that start with it";
+                checked <=> root.type-ahead-cycle-repeated-keys;
+            }
         }
 
-        if root.type-ahead-enabled : CheckBox {
-            text: "Center the found item in the view (otherwise scroll only as far as needed)";
-            checked <=> root.type-ahead-center-target;
+        if root.type-ahead-enabled : SettingItem {
+            key: "appearance.type_ahead_center_target";
+            CheckBox {
+                text: "Center the found item in the view (otherwise scroll only as far as needed)";
+                checked <=> root.type-ahead-center-target;
+            }
         }
 
-        if root.type-ahead-enabled : CheckBox {
-            text: "Show \"No match\" in the status bar when nothing starts with the typed text";
-            checked <=> root.type-ahead-show-no-match;
+        if root.type-ahead-enabled : SettingItem {
+            key: "appearance.type_ahead_show_no_match";
+            CheckBox {
+                text: "Show \"No match\" in the status bar when nothing starts with the typed text";
+                checked <=> root.type-ahead-show-no-match;
+            }
+        }
+
+        if root.type-ahead-enabled : SettingItem {
+            key: "appearance.type_ahead_multiview_delay_ms";
+            HorizontalLayout {
+                padding-left: 8px;
+                padding-right: 8px;
+                Text {
+                    text: "Open Multiview follows the selection after";
+                    color: Theme.text;
+                    vertical-alignment: center;
+                    horizontal-stretch: 1;
+                }
+                Slider {
+                    width: 140px;
+                    minimum: 0;
+                    maximum: 2000;
+                    value: root.type-ahead-multiview-delay-ms;
+                    changed(v) => { root.type-ahead-multiview-delay-ms = Math.round(v / 50) * 50; }
+                }
+                Text {
+                    text: root.type-ahead-multiview-delay-ms == 0 ? "At once" : (root.type-ahead-multiview-delay-ms + " ms");
+                    color: Theme.primary;
+                    width: 60px;
+                    vertical-alignment: center;
+                    horizontal-alignment: right;
+                }
+            }
         }
 
         if root.type-ahead-enabled : HorizontalLayout {
             padding-left: 8px;
-            padding-right: 8px;
-            Text {
-                text: "Open Multiview follows the selection after";
-                color: Theme.text;
-                vertical-alignment: center;
-                horizontal-stretch: 1;
-            }
-            Slider {
-                width: 140px;
-                minimum: 0;
-                maximum: 2000;
-                value: root.type-ahead-multiview-delay-ms;
-                changed(v) => { root.type-ahead-multiview-delay-ms = Math.round(v / 50) * 50; }
-            }
-            Text {
-                text: root.type-ahead-multiview-delay-ms == 0 ? "At once" : (root.type-ahead-multiview-delay-ms + " ms");
-                color: Theme.primary;
-                width: 60px;
-                vertical-alignment: center;
-                horizontal-alignment: right;
-            }
-        }
-
-        if root.type-ahead-enabled : HorizontalLayout {
-            padding-left: 8px;
-            padding-right: 8px;
+            padding-right: 42px;
 
             Text {
                 text: "Only for items selected by typing: the item is selected at once, a Multiview that follows the selection waits, so no video is opened for every letter.";

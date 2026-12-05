@@ -1,6 +1,7 @@
 import { Slider, Button, ComboBox, CheckBox } from "settings_controls.slint";
 import { Theme } from "styles.slint";
 import { SettingsCard } from "settings_card.slint";
+import { SettingItem } from "settings_item.slint";
 
 export component SettingsPagePerformance inherits VerticalLayout {
     spacing: 12px;
@@ -31,53 +32,59 @@ export component SettingsPagePerformance inherits VerticalLayout {
         title: "Concurrency & Multiprocessing Architecture";
         description: "Configure background thread pools and batched transactional commits to maximize CPU throughput across multiple cores.";
 
-        HorizontalLayout {
-            padding-left: 8px;
-            padding-right: 8px;
-            Text {
-                text: "Rayon Worker Threads";
-                color: Theme.text;
-                vertical-alignment: center;
-                horizontal-stretch: 1;
-            }
-            Slider {
-                width: 150px;
-                minimum: 1;
-                maximum: 32;
-                value: root.worker-threads;
-                changed(v) => { root.worker-threads = Math.round(v); }
-            }
-            Text {
-                text: root.worker-threads + " threads";
-                color: Theme.primary;
-                width: 75px;
-                vertical-alignment: center;
-                horizontal-alignment: right;
+        SettingItem {
+            key: "performance.worker_threads";
+            HorizontalLayout {
+                padding-left: 8px;
+                padding-right: 8px;
+                Text {
+                    text: "Rayon Worker Threads";
+                    color: Theme.text;
+                    vertical-alignment: center;
+                    horizontal-stretch: 1;
+                }
+                Slider {
+                    width: 150px;
+                    minimum: 1;
+                    maximum: 32;
+                    value: root.worker-threads;
+                    changed(v) => { root.worker-threads = Math.round(v); }
+                }
+                Text {
+                    text: root.worker-threads + " threads";
+                    color: Theme.primary;
+                    width: 75px;
+                    vertical-alignment: center;
+                    horizontal-alignment: right;
+                }
             }
         }
 
-        HorizontalLayout {
-            padding-left: 8px;
-            padding-right: 8px;
-            Text {
-                text: "LMDB Batch Commit Size";
-                color: Theme.text;
-                vertical-alignment: center;
-                horizontal-stretch: 1;
-            }
-            Slider {
-                width: 150px;
-                minimum: 8;
-                maximum: 128;
-                value: root.batch-commit-size;
-                changed(v) => { root.batch-commit-size = Math.round(v); }
-            }
-            Text {
-                text: root.batch-commit-size + " items";
-                color: Theme.primary;
-                width: 75px;
-                vertical-alignment: center;
-                horizontal-alignment: right;
+        SettingItem {
+            key: "performance.batch_commit_size";
+            HorizontalLayout {
+                padding-left: 8px;
+                padding-right: 8px;
+                Text {
+                    text: "LMDB Batch Commit Size";
+                    color: Theme.text;
+                    vertical-alignment: center;
+                    horizontal-stretch: 1;
+                }
+                Slider {
+                    width: 150px;
+                    minimum: 8;
+                    maximum: 128;
+                    value: root.batch-commit-size;
+                    changed(v) => { root.batch-commit-size = Math.round(v); }
+                }
+                Text {
+                    text: root.batch-commit-size + " items";
+                    color: Theme.primary;
+                    width: 75px;
+                    vertical-alignment: center;
+                    horizontal-alignment: right;
+                }
             }
         }
     }
@@ -87,43 +94,49 @@ export component SettingsPagePerformance inherits VerticalLayout {
         title: "Memory (RAM) Budget";
         description: "How much RAM RustView may use for caches: decoded thumbnails stay in RAM so that scrolling never waits for the disk, and the records of large folders live there. Automatic uses half of the installed RAM; the thumbnail cache is trimmed at once when the budget shrinks.";
 
-        CheckBox {
-            text: "Automatic (half of the installed RAM)";
-            checked <=> root.memory-budget-auto;
-            toggled => { root.memory-budget-edited(); }
+        SettingItem {
+            key: "performance.memory_budget_mb";
+            CheckBox {
+                text: "Automatic (half of the installed RAM)";
+                checked <=> root.memory-budget-auto;
+                toggled => { root.memory-budget-edited(); }
+            }
         }
 
-        if !root.memory-budget-auto : HorizontalLayout {
-            padding-left: 8px;
-            padding-right: 8px;
-            Text {
-                text: "RAM Budget";
-                color: Theme.text;
-                vertical-alignment: center;
-                horizontal-stretch: 1;
-            }
-            Slider {
-                width: 150px;
-                minimum: 256;
-                maximum: root.memory-budget-max-mb;
-                value: root.memory-budget-mb;
-                changed(v) => {
-                    root.memory-budget-mb = Math.round(v / 256) * 256;
-                    root.memory-budget-edited();
+        if !root.memory-budget-auto : SettingItem {
+            key: ""; resettable: false;
+            HorizontalLayout {
+                padding-left: 8px;
+                padding-right: 8px;
+                Text {
+                    text: "RAM Budget";
+                    color: Theme.text;
+                    vertical-alignment: center;
+                    horizontal-stretch: 1;
                 }
-            }
-            Text {
-                text: root.memory-budget-mb + " MB";
-                color: Theme.primary;
-                width: 75px;
-                vertical-alignment: center;
-                horizontal-alignment: right;
+                Slider {
+                    width: 150px;
+                    minimum: 256;
+                    maximum: root.memory-budget-max-mb;
+                    value: root.memory-budget-mb;
+                    changed(v) => {
+                        root.memory-budget-mb = Math.round(v / 256) * 256;
+                        root.memory-budget-edited();
+                    }
+                }
+                Text {
+                    text: root.memory-budget-mb + " MB";
+                    color: Theme.primary;
+                    width: 75px;
+                    vertical-alignment: center;
+                    horizontal-alignment: right;
+                }
             }
         }
 
         HorizontalLayout {
             padding-left: 8px;
-            padding-right: 8px;
+            padding-right: 42px;
 
             Text {
                 text: root.memory-summary;
@@ -134,7 +147,7 @@ export component SettingsPagePerformance inherits VerticalLayout {
 
         if root.memory-warning != "" : HorizontalLayout {
             padding-left: 8px;
-            padding-right: 8px;
+            padding-right: 42px;
 
             Text {
                 text: root.memory-warning;
@@ -149,94 +162,106 @@ export component SettingsPagePerformance inherits VerticalLayout {
         title: "Database Thumbnail Storage & Encoding";
         description: "Configure how thumbnails are resized, encoded, and persisted in binary L2 PackStore containers. Exact aspect ratios are preserved without letterbox borders.";
 
-        HorizontalLayout {
-            padding-left: 8px;
-            padding-right: 8px;
-            Text {
-                text: "Target DB Bounding Size";
-                color: Theme.text;
-                vertical-alignment: center;
-                horizontal-stretch: 1;
-            }
-            Slider {
-                width: 150px;
-                minimum: 128;
-                maximum: 512;
-                value: root.thumb-db-size;
-                changed(v) => { root.thumb-db-size = Math.round(v / 64) * 64; }
-            }
-            Text {
-                text: root.thumb-db-size + " px";
-                color: Theme.primary;
-                width: 75px;
-                vertical-alignment: center;
-                horizontal-alignment: right;
-            }
-        }
-
-        HorizontalLayout {
-            padding-left: 8px;
-            padding-right: 8px;
-            spacing: 8px;
-            Text {
-                text: "Storage Format";
-                color: Theme.text;
-                vertical-alignment: center;
-                horizontal-stretch: 1;
-            }
-
-            Button {
-                text: "WebP";
-                primary: root.thumb-format-idx == 0;
-                clicked => { root.thumb-format-idx = 0; }
-            }
-
-            Button {
-                text: "JPEG";
-                primary: root.thumb-format-idx == 1;
-                clicked => { root.thumb-format-idx = 1; }
+        SettingItem {
+            key: "performance.thumbnail_db_size";
+            HorizontalLayout {
+                padding-left: 8px;
+                padding-right: 8px;
+                Text {
+                    text: "Target DB Bounding Size";
+                    color: Theme.text;
+                    vertical-alignment: center;
+                    horizontal-stretch: 1;
+                }
+                Slider {
+                    width: 150px;
+                    minimum: 128;
+                    maximum: 512;
+                    value: root.thumb-db-size;
+                    changed(v) => { root.thumb-db-size = Math.round(v / 64) * 64; }
+                }
+                Text {
+                    text: root.thumb-db-size + " px";
+                    color: Theme.primary;
+                    width: 75px;
+                    vertical-alignment: center;
+                    horizontal-alignment: right;
+                }
             }
         }
 
-        HorizontalLayout {
-            padding-left: 8px;
-            padding-right: 8px;
-            Text {
-                text: "Compression Quality";
-                color: Theme.text;
-                vertical-alignment: center;
-                horizontal-stretch: 1;
-            }
-            Slider {
-                width: 150px;
-                minimum: 10;
-                maximum: 100;
-                value: root.thumb-quality;
-                changed(v) => { root.thumb-quality = Math.round(v); }
-            }
-            Text {
-                text: root.thumb-quality + "%";
-                color: Theme.primary;
-                width: 75px;
-                vertical-alignment: center;
-                horizontal-alignment: right;
+        SettingItem {
+            key: "performance.thumbnail_format";
+            HorizontalLayout {
+                padding-left: 8px;
+                padding-right: 8px;
+                spacing: 8px;
+                Text {
+                    text: "Storage Format";
+                    color: Theme.text;
+                    vertical-alignment: center;
+                    horizontal-stretch: 1;
+                }
+
+                Button {
+                    text: "WebP";
+                    primary: root.thumb-format-idx == 0;
+                    clicked => { root.thumb-format-idx = 0; }
+                }
+
+                Button {
+                    text: "JPEG";
+                    primary: root.thumb-format-idx == 1;
+                    clicked => { root.thumb-format-idx = 1; }
+                }
             }
         }
 
-        HorizontalLayout {
-            padding-left: 8px;
-            padding-right: 8px;
-            spacing: 8px;
-            Text {
-                text: "Scaling Algorithm";
-                color: Theme.text;
-                vertical-alignment: center;
-                horizontal-stretch: 1;
+        SettingItem {
+            key: "performance.thumbnail_quality";
+            HorizontalLayout {
+                padding-left: 8px;
+                padding-right: 8px;
+                Text {
+                    text: "Compression Quality";
+                    color: Theme.text;
+                    vertical-alignment: center;
+                    horizontal-stretch: 1;
+                }
+                Slider {
+                    width: 150px;
+                    minimum: 10;
+                    maximum: 100;
+                    value: root.thumb-quality;
+                    changed(v) => { root.thumb-quality = Math.round(v); }
+                }
+                Text {
+                    text: root.thumb-quality + "%";
+                    color: Theme.primary;
+                    width: 75px;
+                    vertical-alignment: center;
+                    horizontal-alignment: right;
+                }
             }
+        }
 
-            ComboBox {
-                model: ["Bicubic (CatmullRom)", "Bilinear (Triangle)", "Lanczos3", "Nearest"];
-                current-index <=> root.scaling-algo-idx;
+        SettingItem {
+            key: "performance.scaling_algorithm";
+            HorizontalLayout {
+                padding-left: 8px;
+                padding-right: 8px;
+                spacing: 8px;
+                Text {
+                    text: "Scaling Algorithm";
+                    color: Theme.text;
+                    vertical-alignment: center;
+                    horizontal-stretch: 1;
+                }
+
+                ComboBox {
+                    model: ["Bicubic (CatmullRom)", "Bilinear (Triangle)", "Lanczos3", "Nearest"];
+                    current-index <=> root.scaling-algo-idx;
+                }
             }
         }
     }
@@ -246,154 +271,178 @@ export component SettingsPagePerformance inherits VerticalLayout {
         title: "Video Thumbnailing & Previews";
         description: "Specify the backend video decoding library, extraction timestamp offset, short video handling threshold, and multi-frame preview animation generation.";
 
-        HorizontalLayout {
-            padding-left: 8px;
-            padding-right: 8px;
-            spacing: 8px;
-            Text {
-                text: "Video Extraction Engine";
-                color: Theme.text;
-                vertical-alignment: center;
-                horizontal-stretch: 1;
-            }
+        SettingItem {
+            key: "performance.video_engine";
+            HorizontalLayout {
+                padding-left: 8px;
+                padding-right: 8px;
+                spacing: 8px;
+                Text {
+                    text: "Video Extraction Engine";
+                    color: Theme.text;
+                    vertical-alignment: center;
+                    horizontal-stretch: 1;
+                }
 
-            ComboBox {
-                model: ["FFmpeg (High Performance)", "MPV (libmpv Engine)"];
-                current-index <=> root.video-engine-idx;
+                ComboBox {
+                    model: ["FFmpeg (High Performance)", "MPV (libmpv Engine)"];
+                    current-index <=> root.video-engine-idx;
+                }
             }
         }
 
-        HorizontalLayout {
-            padding-left: 8px;
-            padding-right: 8px;
-            Text {
-                text: "Primary Thumbnail Position Offset";
-                color: Theme.text;
-                vertical-alignment: center;
-                horizontal-stretch: 1;
-            }
-            Slider {
-                width: 150px;
-                minimum: 1;
-                maximum: 90;
-                value: root.video-offset-percent;
-                changed(v) => { root.video-offset-percent = Math.round(v); }
-            }
-            Text {
-                text: root.video-offset-percent + "%";
-                color: Theme.primary;
-                width: 75px;
-                vertical-alignment: center;
-                horizontal-alignment: right;
-            }
-        }
-
-        HorizontalLayout {
-            padding-left: 8px;
-            padding-right: 8px;
-            Text {
-                text: "Short Video Threshold (Linear Scan)";
-                color: Theme.text;
-                vertical-alignment: center;
-                horizontal-stretch: 1;
-            }
-            Slider {
-                width: 150px;
-                minimum: 1;
-                maximum: 60;
-                value: root.short-video-threshold_secs;
-                changed(v) => { root.short-video-threshold-secs = Math.round(v); }
-            }
-            Text {
-                text: root.short-video-threshold-secs + " s";
-                color: Theme.primary;
-                width: 75px;
-                vertical-alignment: center;
-                horizontal-alignment: right;
+        SettingItem {
+            key: "performance.video_offset_percent";
+            HorizontalLayout {
+                padding-left: 8px;
+                padding-right: 8px;
+                Text {
+                    text: "Primary Thumbnail Position Offset";
+                    color: Theme.text;
+                    vertical-alignment: center;
+                    horizontal-stretch: 1;
+                }
+                Slider {
+                    width: 150px;
+                    minimum: 1;
+                    maximum: 90;
+                    value: root.video-offset-percent;
+                    changed(v) => { root.video-offset-percent = Math.round(v); }
+                }
+                Text {
+                    text: root.video-offset-percent + "%";
+                    color: Theme.primary;
+                    width: 75px;
+                    vertical-alignment: center;
+                    horizontal-alignment: right;
+                }
             }
         }
 
-        CheckBox {
-            text: "Generate multi-frame previews for hover animation";
-            checked <=> root.generate-video-previews;
-        }
-
-        if root.generate-video-previews : HorizontalLayout {
-            padding-left: 8px;
-            padding-right: 8px;
-            Text {
-                text: "Preview Frame Count (10%-90% split)";
-                color: Theme.text;
-                vertical-alignment: center;
-                horizontal-stretch: 1;
-            }
-            Slider {
-                width: 150px;
-                minimum: 2;
-                maximum: 100;
-                value: root.preview-frame-count;
-                changed(v) => { root.preview-frame-count = Math.round(v); }
-            }
-            Text {
-                text: root.preview-frame-count + " frames";
-                color: Theme.primary;
-                width: 75px;
-                vertical-alignment: center;
-                horizontal-alignment: right;
+        SettingItem {
+            key: "performance.short_video_threshold_secs";
+            HorizontalLayout {
+                padding-left: 8px;
+                padding-right: 8px;
+                Text {
+                    text: "Short Video Threshold (Linear Scan)";
+                    color: Theme.text;
+                    vertical-alignment: center;
+                    horizontal-stretch: 1;
+                }
+                Slider {
+                    width: 150px;
+                    minimum: 1;
+                    maximum: 60;
+                    value: root.short-video-threshold_secs;
+                    changed(v) => { root.short-video-threshold-secs = Math.round(v); }
+                }
+                Text {
+                    text: root.short-video-threshold-secs + " s";
+                    color: Theme.primary;
+                    width: 75px;
+                    vertical-alignment: center;
+                    horizontal-alignment: right;
+                }
             }
         }
 
-        if root.generate-video-previews : CheckBox {
-            text: "Use dedicated compression settings for previews";
-            checked <=> root.custom-preview-settings;
-        }
-
-        if root.generate-video-previews && root.custom-preview-settings : HorizontalLayout {
-            padding-left: 8px;
-            padding-right: 8px;
-            spacing: 8px;
-            Text {
-                text: "Preview Storage Format";
-                color: Theme.text;
-                vertical-alignment: center;
-                horizontal-stretch: 1;
-            }
-
-            Button {
-                text: "WebP";
-                primary: root.preview-format-idx == 0;
-                clicked => { root.preview-format-idx = 0; }
-            }
-
-            Button {
-                text: "JPEG";
-                primary: root.preview-format-idx == 1;
-                clicked => { root.preview-format-idx = 1; }
+        SettingItem {
+            key: "performance.generate_video_previews";
+            CheckBox {
+                text: "Generate multi-frame previews for hover animation";
+                checked <=> root.generate-video-previews;
             }
         }
 
-        if root.generate-video-previews && root.custom-preview-settings : HorizontalLayout {
-            padding-left: 8px;
-            padding-right: 8px;
-            Text {
-                text: "Preview Compression Quality";
-                color: Theme.text;
-                vertical-alignment: center;
-                horizontal-stretch: 1;
+        if root.generate-video-previews : SettingItem {
+            key: "performance.preview_frame_count";
+            HorizontalLayout {
+                padding-left: 8px;
+                padding-right: 8px;
+                Text {
+                    text: "Preview Frame Count (10%-90% split)";
+                    color: Theme.text;
+                    vertical-alignment: center;
+                    horizontal-stretch: 1;
+                }
+                Slider {
+                    width: 150px;
+                    minimum: 2;
+                    maximum: 100;
+                    value: root.preview-frame-count;
+                    changed(v) => { root.preview-frame-count = Math.round(v); }
+                }
+                Text {
+                    text: root.preview-frame-count + " frames";
+                    color: Theme.primary;
+                    width: 75px;
+                    vertical-alignment: center;
+                    horizontal-alignment: right;
+                }
             }
-            Slider {
-                width: 150px;
-                minimum: 10;
-                maximum: 100;
-                value: root.preview-quality;
-                changed(v) => { root.preview-quality = Math.round(v); }
+        }
+
+        if root.generate-video-previews : SettingItem {
+            key: "performance.custom_preview_settings";
+            CheckBox {
+                text: "Use dedicated compression settings for previews";
+                checked <=> root.custom-preview-settings;
             }
-            Text {
-                text: root.preview-quality + "%";
-                color: Theme.primary;
-                width: 75px;
-                vertical-alignment: center;
-                horizontal-alignment: right;
+        }
+
+        if root.generate-video-previews && root.custom-preview-settings : SettingItem {
+            key: "performance.preview_format";
+            HorizontalLayout {
+                padding-left: 8px;
+                padding-right: 8px;
+                spacing: 8px;
+                Text {
+                    text: "Preview Storage Format";
+                    color: Theme.text;
+                    vertical-alignment: center;
+                    horizontal-stretch: 1;
+                }
+
+                Button {
+                    text: "WebP";
+                    primary: root.preview-format-idx == 0;
+                    clicked => { root.preview-format-idx = 0; }
+                }
+
+                Button {
+                    text: "JPEG";
+                    primary: root.preview-format-idx == 1;
+                    clicked => { root.preview-format-idx = 1; }
+                }
+            }
+        }
+
+        if root.generate-video-previews && root.custom-preview-settings : SettingItem {
+            key: "performance.preview_quality";
+            HorizontalLayout {
+                padding-left: 8px;
+                padding-right: 8px;
+                Text {
+                    text: "Preview Compression Quality";
+                    color: Theme.text;
+                    vertical-alignment: center;
+                    horizontal-stretch: 1;
+                }
+                Slider {
+                    width: 150px;
+                    minimum: 10;
+                    maximum: 100;
+                    value: root.preview-quality;
+                    changed(v) => { root.preview-quality = Math.round(v); }
+                }
+                Text {
+                    text: root.preview-quality + "%";
+                    color: Theme.primary;
+                    width: 75px;
+                    vertical-alignment: center;
+                    horizontal-alignment: right;
+                }
             }
         }
     }

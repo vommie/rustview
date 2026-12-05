@@ -2,6 +2,7 @@ import { ComboBox, Slider } from "settings_controls.slint";
 import { Theme } from "styles.slint";
 import { SettingsCard } from "settings_card.slint";
 import { SettingsOptionRow, SettingsSwitchRow } from "settings_option_row.slint";
+import { SettingItem } from "settings_item.slint";
 
 /// The ranges of the sliders (from the settings schema).
 export struct PlayerBarLimits {
@@ -53,80 +54,104 @@ export component SettingsCardPlayer inherits VerticalLayout {
         title: "Player";
         description: "Every video has a control bar at its bottom: play and pause, the current time, the progress bar, the remaining time and the volume. It appears under the video the pointer is on.";
 
-        SettingsOptionRow {
-            label: "Style";
-            tooltip: "Translucent bar: over the whole width of the video, the picture stays visible behind it. Floating pill: rounded, with a small margin to the edges of the video.";
+        SettingItem {
+            key: "fullscreen.player.bar_style";
+            SettingsOptionRow {
+                label: "Style";
+                tooltip: "Translucent bar: over the whole width of the video, the picture stays visible behind it. Floating pill: rounded, with a small margin to the edges of the video.";
 
-            ComboBox {
-                model: ["Translucent bar", "Floating pill"];
-                current-index <=> root.style-idx;
+                ComboBox {
+                    model: ["Translucent bar", "Floating pill"];
+                    current-index <=> root.style-idx;
+                }
             }
         }
 
-        SettingsOptionRow {
-            label: "Opacity";
-            tooltip: "How opaque the background of the bar is. Without a compositing manager the bar is always opaque.";
+        SettingItem {
+            key: "fullscreen.player.bar_opacity_percent";
+            SettingsOptionRow {
+                label: "Opacity";
+                tooltip: "How opaque the background of the bar is. Without a compositing manager the bar is always opaque.";
 
-            ValueSlider {
-                minimum: root.limits.min-opacity;
-                maximum: root.limits.max-opacity;
-                unit: " %";
-                value <=> root.opacity-percent;
+                ValueSlider {
+                    minimum: root.limits.min-opacity;
+                    maximum: root.limits.max-opacity;
+                    unit: " %";
+                    value <=> root.opacity-percent;
+                }
             }
         }
 
-        SettingsOptionRow {
-            label: "Height";
-            tooltip: "The height of the bar. Its buttons, times and the progress bar grow and shrink with it.";
+        SettingItem {
+            key: "fullscreen.player.bar_height_px";
+            SettingsOptionRow {
+                label: "Height";
+                tooltip: "The height of the bar. Its buttons, times and the progress bar grow and shrink with it.";
 
-            ValueSlider {
-                minimum: root.limits.min-height;
-                maximum: root.limits.max-height;
-                unit: " px";
-                value <=> root.height-px;
+                ValueSlider {
+                    minimum: root.limits.min-height;
+                    maximum: root.limits.max-height;
+                    unit: " px";
+                    value <=> root.height-px;
+                }
             }
         }
 
-        SettingsOptionRow {
-            label: "Show the bar";
-            tooltip: "Near the bottom: the bar appears while the pointer is in the lower part of the video and goes when it leaves. Any movement: every movement of the pointer over the video shows it, and it goes after a moment without movement.";
+        SettingItem {
+            key: "fullscreen.player.reveal";
+            SettingsOptionRow {
+                label: "Show the bar";
+                tooltip: "Near the bottom: the bar appears while the pointer is in the lower part of the video and goes when it leaves. Any movement: every movement of the pointer over the video shows it, and it goes after a moment without movement.";
 
-            ComboBox {
-                model: ["Pointer near the bottom", "Any movement over the video"];
-                current-index <=> root.reveal-idx;
+                ComboBox {
+                    model: ["Pointer near the bottom", "Any movement over the video"];
+                    current-index <=> root.reveal-idx;
+                }
             }
         }
 
-        SettingsOptionRow {
-            label: "Seeking";
-            tooltip: "How a click or a drag on the progress bar seeks. Exact: to the exact frame, also while dragging (slower on long or heavy videos). Like mpv's controller: a click exactly, a drag by keyframes. Keyframes: to the nearest keyframe, the fastest but up to a few seconds off. As mpv is configured: mpv's own setting (hr-seek in your mpv.conf).";
+        SettingItem {
+            key: "fullscreen.player.seek";
+            SettingsOptionRow {
+                label: "Seeking";
+                tooltip: "How a click or a drag on the progress bar seeks. Exact: to the exact frame, also while dragging (slower on long or heavy videos). Like mpv's controller: a click exactly, a drag by keyframes. Keyframes: to the nearest keyframe, the fastest but up to a few seconds off. As mpv is configured: mpv's own setting (hr-seek in your mpv.conf).";
 
-            ComboBox {
-                model: ["Exact", "Like mpv's controller", "Keyframes (fastest)", "As mpv is configured"];
-                current-index <=> root.seek-idx;
+                ComboBox {
+                    model: ["Exact", "Like mpv's controller", "Keyframes (fastest)", "As mpv is configured"];
+                    current-index <=> root.seek-idx;
+                }
             }
         }
 
-        SettingsOptionRow {
-            label: "Normalize volume";
-            tooltip: "The volume normalization every video starts with (as in RustCut). Loudness: every video equally loud. Dynamic: quiet parts louder. Speech: voices clear and even. Compressor: loud peaks quieter. The filter menu of a video can choose another one for that video in its view.";
+        SettingItem {
+            key: "fullscreen.player.normalize";
+            SettingsOptionRow {
+                label: "Normalize volume";
+                tooltip: "The volume normalization every video starts with (as in RustCut). Loudness: every video equally loud. Dynamic: quiet parts louder. Speech: voices clear and even. Compressor: loud peaks quieter. The filter menu of a video can choose another one for that video in its view.";
 
-            ComboBox {
-                model: ["Off", "Loudness", "Dynamic", "Speech", "Compressor"];
-                current-index <=> root.normalize-idx;
+                ComboBox {
+                    model: ["Off", "Loudness", "Dynamic", "Speech", "Compressor"];
+                    current-index <=> root.normalize-idx;
+                }
             }
         }
 
-        SettingsSwitchRow {
-            label: "Fade in and out";
-            tooltip: "The bar fades in and out briefly instead of appearing and vanishing at once (only with a compositing manager).";
-            checked <=> root.fade;
+        SettingItem {
+            key: "fullscreen.player.fade";
+            SettingsSwitchRow {
+                label: "Fade in and out";
+                tooltip: "The bar fades in and out briefly instead of appearing and vanishing at once (only with a compositing manager).";
+                checked <=> root.fade;
+            }
         }
 
-        SettingsSwitchRow {
-            label: "Times with milliseconds";
-            tooltip: "How the times of a video start. A click on a time in the bar switches the milliseconds on or off for that video until the next one starts.";
-            checked <=> root.show-ms;
+        SettingItem {
+            key: "fullscreen.player.show_ms";
+            SettingsSwitchRow {
+                label: "Times with milliseconds";
+                tooltip: "How the times of a video start. A click on a time in the bar switches the milliseconds on or off for that video until the next one starts.";
+                checked <=> root.show-ms;
+            }
         }
     }
 }

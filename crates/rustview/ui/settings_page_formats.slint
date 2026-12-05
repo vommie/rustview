@@ -4,6 +4,7 @@ import { SettingsCard } from "settings_card.slint";
 import { SearchField } from "search_field.slint";
 import { InlineNotice } from "inline_notice.slint";
 import { SettingsFormatRow, FormatRowView, UnsupportedFormatView } from "settings_format_row.slint";
+import { SettingItem } from "settings_item.slint";
 
 /// The header of an Images / Videos card: title, how many formats are on, and the all on / all off buttons.
 component FormatSectionHeader inherits HorizontalLayout {
@@ -173,9 +174,12 @@ export component SettingsPageFormats inherits VerticalLayout {
         title: "Tools";
         description: "Automated filesystem maintenance and media format detection utilities.";
 
-        CheckBox {
-            text: "Auto-detect MIME type and append extension for extensionless files on refresh";
-            checked <=> root.auto-detect-extensionless;
+        SettingItem {
+            key: "formats.auto_detect_extensionless_media";
+            CheckBox {
+                text: "Auto-detect MIME type and append extension for extensionless files on refresh";
+                checked <=> root.auto-detect-extensionless;
+            }
         }
 
         HorizontalLayout {

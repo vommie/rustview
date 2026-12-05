@@ -6,6 +6,7 @@ import { SettingsOptionRow, SettingsSwitchRow } from "settings_option_row.slint"
 import { InlineNotice } from "inline_notice.slint";
 import { TooltipArea } from "tooltips.slint";
 import { ToggleSwitch } from "toggle_switch.slint";
+import { SettingItem } from "settings_item.slint";
 
 /// One aspect ratio of the crop tool: its label and whether it is landscape (0), portrait (1) or square (2).
 export struct RatioChipView {
@@ -197,48 +198,56 @@ export component SettingsPageImageEdit inherits VerticalLayout {
 
     callback add-ratio(string);
     callback remove-ratio(int);
-    callback reset-ratios();
 
     SettingsCard {
         title: "Cropping";
         description: "The ratio button of the crop tool goes through these ratios: a left click through the landscape ones, a right click through the portrait ones (square ones are on both). O, the picture's own ratio, is always there. Shift while dragging keeps the ratio.";
 
-        // The ratios as chips that wrap.
-        FlexboxLayout {
-            flex-wrap: FlexboxLayoutWrap.wrap;
-            spacing: 6px;
-            padding: 4px;
+        // The ratios as chips that wrap, with the field that adds one; the reset arrow brings the default list back.
+        SettingItem {
+            key: "image_edit.crop.aspect_ratios";
+            arrow-top: true;
 
-            for chip[index] in root.ratios : RatioChip {
-                chip: chip;
-                remove => { root.remove-ratio(index); }
-            }
-        }
+            // Label, chips and field start where the labels of the other rows start.
+            HorizontalLayout {
+                padding-left: 8px;
 
-        HorizontalLayout {
-            spacing: 8px;
-            padding-left: 4px;
-            padding-right: 4px;
-
-            ratio-field := LineEdit {
-                width: 160px;
-                placeholder-text: "Add a ratio, e.g. 16:9";
-                text <=> root.ratio-input;
-                accepted => { root.add-ratio(self.text); }
+                Text {
+                    text: "Ratios of the crop tool";
+                    color: Theme.text;
+                }
             }
 
-            Button {
-                text: "Add";
-                clicked => { root.add-ratio(root.ratio-input); }
+            // The ratios as chips that wrap.
+            FlexboxLayout {
+                flex-wrap: FlexboxLayoutWrap.wrap;
+                spacing: 6px;
+                padding: 4px;
+                padding-left: 8px;
+
+                for chip[index] in root.ratios : RatioChip {
+                    chip: chip;
+                    remove => { root.remove-ratio(index); }
+                }
             }
 
-            Rectangle {
-                horizontal-stretch: 1;
-            }
+            HorizontalLayout {
+                alignment: start;
+                spacing: 8px;
+                padding-left: 8px;
+                padding-right: 4px;
 
-            Button {
-                text: "Reset to Defaults";
-                clicked => { root.reset-ratios(); }
+                ratio-field := LineEdit {
+                    width: 160px;
+                    placeholder-text: "Add a ratio, e.g. 16:9";
+                    text <=> root.ratio-input;
+                    accepted => { root.add-ratio(self.text); }
+                }
+
+                Button {
+                    text: "Add";
+                    clicked => { root.add-ratio(root.ratio-input); }
+                }
             }
         }
 
@@ -248,22 +257,28 @@ export component SettingsPageImageEdit inherits VerticalLayout {
             color: Theme.status-corrupt;
         }
 
-        SettingsOptionRow {
-            label: "Rule-of-thirds lines";
-            description: "Two lines each way inside the crop rectangle, a classic guide for placing a subject.";
-            tooltip: "When the lines of the rule of thirds show inside the crop rectangle.";
+        SettingItem {
+            key: "image_edit.crop.grid";
+            SettingsOptionRow {
+                label: "Rule-of-thirds lines";
+                description: "Two lines each way inside the crop rectangle, a classic guide for placing a subject.";
+                tooltip: "When the lines of the rule of thirds show inside the crop rectangle.";
 
-            ComboBox {
-                model: ["While dragging", "Always", "Never"];
-                current-index <=> root.crop-grid-idx;
+                ComboBox {
+                    model: ["While dragging", "Always", "Never"];
+                    current-index <=> root.crop-grid-idx;
+                }
             }
         }
 
-        SettingsSwitchRow {
-            label: "Keep JPEG crops lossless";
-            description: "The top left corner of the rectangle snaps to the 8 or 16 pixel blocks of the JPEG, so every crop is saved without any loss. Off: crops are pixel exact; one that does not start on the blocks is encoded again with the file's own quality.";
-            tooltip: "JPEG pictures are stored in blocks; a crop that starts on a block boundary can be cut out without decoding the picture.";
-            checked <=> root.align-jpeg;
+        SettingItem {
+            key: "image_edit.crop.align_jpeg_to_lossless_grid";
+            SettingsSwitchRow {
+                label: "Keep JPEG crops lossless";
+                description: "The top left corner of the rectangle snaps to the 8 or 16 pixel blocks of the JPEG, so every crop is saved without any loss. Off: crops are pixel exact; one that does not start on the blocks is encoded again with the file's own quality.";
+                tooltip: "JPEG pictures are stored in blocks; a crop that starts on a block boundary can be cut out without decoding the picture.";
+                checked <=> root.align-jpeg;
+            }
         }
     }
 
@@ -271,16 +286,19 @@ export component SettingsPageImageEdit inherits VerticalLayout {
         title: "Saving";
         description: "Save overwrites the original in its own format (JPEG keeps its quality, lossless files stay lossless). The file is always written completely and checked before it replaces the original; if the file changed on disk since it was opened, you are asked first.";
 
-        SettingsOptionRow {
-            label: "Replacing the original";
-            description: root.overwrite-mode-idx == 0
-                ? "A backup of the original stays next to it until the new file is in place and was read back, then it is removed."
-                : (root.overwrite-mode-idx == 1 ? "The original goes to the trash, where it can be restored." : "The new file replaces the original directly (still written completely before).");
-            tooltip: "What happens to the original file when an edited picture is saved over it.";
+        SettingItem {
+            key: "image_edit.save.overwrite_mode";
+            SettingsOptionRow {
+                label: "Replacing the original";
+                description: root.overwrite-mode-idx == 0
+                    ? "A backup of the original stays next to it until the new file is in place and was read back, then it is removed."
+                    : (root.overwrite-mode-idx == 1 ? "The original goes to the trash, where it can be restored." : "The new file replaces the original directly (still written completely before).");
+                tooltip: "What happens to the original file when an edited picture is saved over it.";
 
-            ComboBox {
-                model: ["Safe (temporary backup)", "Original to the trash", "Replace directly"];
-                current-index <=> root.overwrite-mode-idx;
+                ComboBox {
+                    model: ["Safe (temporary backup)", "Original to the trash", "Replace directly"];
+                    current-index <=> root.overwrite-mode-idx;
+                }
             }
         }
     }
@@ -302,22 +320,31 @@ export component SettingsPageImageEdit inherits VerticalLayout {
                     title: "JPEG";
                     subtitle: "Photos";
 
-                    PresetRow {
-                        label: "Quality";
-                        PresetSlider { value <=> root.jpeg-quality; }
-                    }
-                    PresetRow {
-                        label: "Chroma subsampling";
-                        ComboBox {
-                            model: ["4:2:0", "4:2:2", "4:4:4"];
-                            current-index <=> root.jpeg-subsampling-idx;
+                    SettingItem {
+                        key: "image_edit.presets.jpeg_quality";
+                        PresetRow {
+                            label: "Quality";
+                            PresetSlider { value <=> root.jpeg-quality; }
                         }
                     }
-                    PresetRow {
-                        label: "Progressive";
-                        VerticalLayout {
-                            alignment: center;
-                            PresetSwitch { checked <=> root.jpeg-progressive; }
+                    SettingItem {
+                        key: "image_edit.presets.jpeg_subsampling";
+                        PresetRow {
+                            label: "Chroma subsampling";
+                            ComboBox {
+                                model: ["4:2:0", "4:2:2", "4:4:4"];
+                                current-index <=> root.jpeg-subsampling-idx;
+                            }
+                        }
+                    }
+                    SettingItem {
+                        key: "image_edit.presets.jpeg_progressive";
+                        PresetRow {
+                            label: "Progressive";
+                            VerticalLayout {
+                                alignment: center;
+                                PresetSwitch { checked <=> root.jpeg-progressive; }
+                            }
                         }
                     }
                 }
@@ -326,11 +353,14 @@ export component SettingsPageImageEdit inherits VerticalLayout {
                     title: "PNG";
                     subtitle: "Lossless";
 
-                    PresetRow {
-                        label: "Compression";
-                        ComboBox {
-                            model: ["Fast", "Balanced", "Smallest file"];
-                            current-index <=> root.png-compression-idx;
+                    SettingItem {
+                        key: "image_edit.presets.png_compression";
+                        PresetRow {
+                            label: "Compression";
+                            ComboBox {
+                                model: ["Fast", "Balanced", "Smallest file"];
+                                current-index <=> root.png-compression-idx;
+                            }
                         }
                     }
                 }
@@ -339,11 +369,14 @@ export component SettingsPageImageEdit inherits VerticalLayout {
                     title: "TIFF";
                     subtitle: "Lossless, 16 bit";
 
-                    PresetRow {
-                        label: "Compression";
-                        ComboBox {
-                            model: ["None", "LZW", "Deflate"];
-                            current-index <=> root.tiff-compression-idx;
+                    SettingItem {
+                        key: "image_edit.presets.tiff_compression";
+                        PresetRow {
+                            label: "Compression";
+                            ComboBox {
+                                model: ["None", "LZW", "Deflate"];
+                                current-index <=> root.tiff-compression-idx;
+                            }
                         }
                     }
                 }
@@ -357,18 +390,24 @@ export component SettingsPageImageEdit inherits VerticalLayout {
                     title: "WebP";
                     subtitle: "Web, small files";
 
-                    PresetRow {
-                        label: "Lossless";
-                        VerticalLayout {
-                            alignment: center;
-                            PresetSwitch { checked <=> root.webp-lossless; }
+                    SettingItem {
+                        key: "image_edit.presets.webp_lossless";
+                        PresetRow {
+                            label: "Lossless";
+                            VerticalLayout {
+                                alignment: center;
+                                PresetSwitch { checked <=> root.webp-lossless; }
+                            }
                         }
                     }
-                    PresetRow {
-                        label: "Quality";
-                        PresetSlider {
-                            value <=> root.webp-quality;
-                            enabled: !root.webp-lossless;
+                    SettingItem {
+                        key: "image_edit.presets.webp_quality";
+                        PresetRow {
+                            label: "Quality";
+                            PresetSlider {
+                                value <=> root.webp-quality;
+                                enabled: !root.webp-lossless;
+                            }
                         }
                     }
                 }
@@ -377,16 +416,22 @@ export component SettingsPageImageEdit inherits VerticalLayout {
                     title: "AVIF";
                     subtitle: "Smallest files, slow to write";
 
-                    PresetRow {
-                        label: "Quality";
-                        PresetSlider { value <=> root.avif-quality; }
+                    SettingItem {
+                        key: "image_edit.presets.avif_quality";
+                        PresetRow {
+                            label: "Quality";
+                            PresetSlider { value <=> root.avif-quality; }
+                        }
                     }
-                    PresetRow {
-                        label: "Speed";
-                        PresetSlider {
-                            minimum: 1;
-                            maximum: 10;
-                            value <=> root.avif-speed;
+                    SettingItem {
+                        key: "image_edit.presets.avif_speed";
+                        PresetRow {
+                            label: "Speed";
+                            PresetSlider {
+                                minimum: 1;
+                                maximum: 10;
+                                value <=> root.avif-speed;
+                            }
                         }
                     }
                 }

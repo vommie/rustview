@@ -15,6 +15,8 @@ pub(super) struct ApplyContext {
     pub hotkeys: Rc<HotkeysPageController>,
     pub monitors: Rc<RefCell<Vec<MonitorInfo>>>,
     pub debug: Rc<DebugPageController>,
+    /// The options that differ from their defaults (the reset arrows), worked out again after every apply.
+    pub changed: Rc<super::option_reset::ChangedOptions>,
 }
 
 impl SettingsDialogController {
@@ -213,5 +215,6 @@ impl SettingsDialogController {
         DebugPageController::save(w, &mut current);
 
         mgr_save.update(&current);
+        ctx.changed.refresh(w, &current);
     }
 }

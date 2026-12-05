@@ -121,13 +121,6 @@ impl HotkeysPageController {
                 }
             });
         });
-        ui.on_reset_all(move || {
-            with(&|c| {
-                c.page.borrow_mut().reset_all(&mut c.keymap.borrow_mut());
-                tracing::info!("[Settings: Hotkeys] Every key back to its default (until Save or Cancel)");
-                c.refresh();
-            });
-        });
     }
 
     /// Fills the page from the settings when the window opens: the stored keys and the page's own state.
@@ -153,6 +146,22 @@ impl HotkeysPageController {
 
     fn window(&self) -> Option<SettingsWindow> {
         self.window.borrow().as_ref().and_then(slint::Weak::upgrade)
+    }
+
+    /// Narrows the page to `text` (a search hit of the Settings window: the title of an action).
+    pub fn show_filtered(&self, text: &str) {
+        {
+            let mut page = self.page.borrow_mut();
+            text.clone_into(&mut page.filter);
+            page.only_changed = false;
+        }
+        if let Some(window) = self.window() {
+            let ui = window.global::<HotkeysUi>();
+            ui.set_filter(text.into());
+            ui.set_only_changed(false);
+        }
+        self.remember_page_state();
+        self.refresh();
     }
 
     /// Keeps the filter, "Only changed" and the collapsed sections (without waiting for Save).

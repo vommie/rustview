@@ -1,6 +1,7 @@
 import { SpinBox } from "settings_controls.slint";
 import { SettingsCard } from "settings_card.slint";
 import { SettingsOptionRow } from "settings_option_row.slint";
+import { SettingItem } from "settings_item.slint";
 
 /// Settings > Multiview > Jump Keys: how far the jump keys of the video player move a video.
 export component SettingsCardJumpKeys inherits VerticalLayout {
@@ -11,25 +12,31 @@ export component SettingsCardJumpKeys inherits VerticalLayout {
         title: "Jump Keys";
         description: "How far the jump keys move a video. The keys are on Settings > Hotkeys > Video Player (Left and Right, with Shift the long jumps, by default).";
 
-        SettingsOptionRow {
-            label: "Jump keys move by (seconds)";
-            tooltip: "One press of a jump key moves the selected video this many seconds forward or back.";
+        SettingItem {
+            key: "viewer.videos.jump_secs";
+            SettingsOptionRow {
+                label: "Jump keys move by (seconds)";
+                tooltip: "One press of a jump key moves the selected video this many seconds forward or back.";
 
-            SpinBox {
-                minimum: 1;
-                maximum: 600;
-                value <=> root.jump-secs;
+                SpinBox {
+                    minimum: 1;
+                    maximum: 600;
+                    value <=> root.jump-secs;
+                }
             }
         }
 
-        SettingsOptionRow {
-            label: "Long jump keys move by (seconds)";
-            tooltip: "One press of a long jump key moves the selected video this many seconds forward or back.";
+        SettingItem {
+            key: "viewer.videos.jump_long_secs";
+            SettingsOptionRow {
+                label: "Long jump keys move by (seconds)";
+                tooltip: "One press of a long jump key moves the selected video this many seconds forward or back.";
 
-            SpinBox {
-                minimum: 1;
-                maximum: 600;
-                value <=> root.jump-long-secs;
+                SpinBox {
+                    minimum: 1;
+                    maximum: 600;
+                    value <=> root.jump-long-secs;
+                }
             }
         }
     }

@@ -4,7 +4,7 @@
 use crate::ui::{RatioChipView, SettingsWindow};
 use rustview_core::image_edit::options::{CropGrid, OverwriteMode};
 use rustview_core::image_edit::ratio::{Orientation, RatioPreset, RatioSet};
-use rustview_core::settings::schema::{DEFAULT_CROP_ASPECT_RATIOS, ImageEditSettings, MAX_CROP_ASPECT_RATIOS};
+use rustview_core::settings::schema::{ImageEditSettings, MAX_CROP_ASPECT_RATIOS};
 use rustview_core::util::cast::SaturatingAs;
 use slint::{ComponentHandle, ModelRc, VecModel};
 use std::cell::RefCell;
@@ -145,13 +145,6 @@ pub fn register_callbacks(window: &SettingsWindow) {
                 entries.retain(|e| RatioPreset::parse(e).map(|p| p.label) != Ok(label.clone()));
             }
         });
-        window.set_image_edit_ratio_error("".into());
-        show_ratios(&window);
-    });
-    let weak = window.as_weak();
-    window.on_image_edit_reset_ratios(move || {
-        let Some(window) = weak.upgrade() else { return };
-        RATIOS.with(|r| *r.borrow_mut() = DEFAULT_CROP_ASPECT_RATIOS.iter().map(ToString::to_string).collect());
         window.set_image_edit_ratio_error("".into());
         show_ratios(&window);
     });

@@ -11,7 +11,7 @@ fits, its code (same author; the ported files say so in their header).
 | Overflow | Equal-width tabs (110 to 200 px); what does not fit waits behind "+n" with a scrolling bubble list; the wheel, drag, Ctrl/Shift selection and middle click work as before | `src/ui/tabs/strip_layout.rs` |
 | Close buttons | On every tab by default, configurable (`viewer.tabs.close_buttons`) | Settings > Viewer > Tabs |
 | Tooltips | RustCut's bubbles with a tail (placement in Rust, tested) | `src/ui/tooltip/`, `ui/tooltips.slint`, `ui/global_tooltip_layer.slint` |
-| Settings | Changes apply at once, bottom bar "Close"; page title with a held reset; switches instead of check boxes; sliders stay in RustCut's style; one control column | `ui/settings_controls.slint`, `src/ui/settings_dialog/apply.rs`, `rustview_core::settings::page_reset` |
+| Settings | Changes apply at once, bottom bar "Close"; page title; a search at the top of the sidebar and an icon per page; a reset arrow at the end of every option row (active while it differs from its default); switches instead of check boxes; sliders stay in RustCut's style; one control column | `ui/settings_controls.slint`, `ui/settings_item.slint`, `src/ui/settings_dialog/{apply.rs,option_reset.rs,search/}`, `rustview_core::settings::{catalog,finder}` |
 
 Deviations with a reason: media tabs have equal widths (exact drag places, many tabs) where RustCut's dock tabs size to their
 title; the rail has a separator line (RustView's view next to it has the rail's color, RustCut's video is darker); the bar

@@ -1,7 +1,7 @@
 // Settings > Hotkeys: every action of the keymap with its keys, one section per area (`docs/hotkeys.md`). The keyboard button
 // waits for a key (Esc cancels); a key another action has is not taken at once: pressing it a second time moves it here. A key's
-// cross removes it, the reset button puts the action's default keys back, the held button next to the filter every default.
-// Fixed keys show a lock instead. Everything here changes the settings window's copy; Save keeps it, Cancel drops it.
+// cross removes it, the reset arrow (the same as on every option of the window) puts the action's default keys back.
+// Fixed keys show a lock instead. Every change is saved at once, like every other option of the window.
 
 import { Theme } from "styles.slint";
 import { AppIcon, IconId, IconSize } from "icons.slint";
@@ -57,7 +57,6 @@ export global HotkeysUi {
     callback recorded(string, bool, bool, bool, bool) -> bool;
     callback unbind(string /* action id */, string /* key text */);
     callback reset(string /* action id */);
-    callback reset-all();
 }
 
 component KeyChip inherits Rectangle {
@@ -274,7 +273,7 @@ export component SettingsPageHotkeys inherits VerticalLayout {
 
     SettingsCard {
         title: "Hotkeys";
-        description: "Keys of the main window, the Multiview and the videos. The same key may mean different things in different sections. Changes apply with Save.";
+        description: "Keys of the main window, the Multiview and the videos. The same key may mean different things in different sections. Changes are saved at once.";
 
         recorder := FocusScope {
             width: 0px;
@@ -341,14 +340,6 @@ export component SettingsPageHotkeys inherits VerticalLayout {
                         vertical-alignment: center;
                     }
                 }
-            }
-
-            ToolbarButton {
-                height: 26px;
-                icon: IconId.hotkey-reset-all;
-                hold: true;
-                tooltip: "Every key back to its default";
-                clicked => { HotkeysUi.reset-all(); }
             }
         }
 

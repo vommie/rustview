@@ -1,7 +1,7 @@
-//! Settings > File Formats: builds the rows of the page and keeps the switches the user is editing until "Save".
+//! Settings > File Formats: builds the rows of the page and keeps the switches the user is editing.
 //!
-//! The switches work on a copy of the policy (`PageState::mask`); nothing reaches the library or the settings before the
-//! dialog is saved. The numbers of indexed files per format are read from the library on a worker thread when the page
+//! The switches work on a copy of the policy (`PageState::mask`), which the window applies a moment after each edit
+//! (every change of the Settings window applies at once). The numbers of indexed files per format are read from the library on a worker thread when the page
 //! is opened (database only, never the drive).
 
 use crate::ui::models::format_count_with_locale;
@@ -80,6 +80,13 @@ impl FormatsPage {
         let state = self.state.clone();
         let counter = self.counter.lock().clone();
         window.on_formats_page_shown(move || Self::start_counting(&weak, &state, counter.clone()));
+    }
+
+    /// Narrows the page to `text` (a search hit of the Settings window: the name of a format).
+    pub fn show_filtered(&self, window: &SettingsWindow, text: &str) {
+        text.clone_into(&mut self.state.lock().filter);
+        window.set_formats_filter_text(text.into());
+        Self::render(window, &self.state);
     }
 
     /// Loads the saved policy into the page (called every time the dialog is shown, so unsaved edits are dropped).
