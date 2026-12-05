@@ -31,6 +31,8 @@ The entries before 0.3.82 were reconstructed from the git history (first to last
 ### Fixed
 
 - Texts in Settings that still spoke of saving (Hotkeys, Debug) say that changes apply at once.
+- Hotkeys changed in Settings (a new key, a removed key, a reset) apply at once like every other option, instead of
+  only when the window closed.
 
 ## [0.6.19] - 2026-12-03
 

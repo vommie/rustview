@@ -101,6 +101,9 @@ impl HotkeysPageController {
             let result = c.page.borrow_mut().press(&mut c.keymap.borrow_mut(), &press);
             tracing::debug!(?result, "[Settings: Hotkeys] Key pressed while recording");
             c.refresh();
+            if matches!(result, Recorded::Bound(_) | Recorded::Moved { .. }) {
+                c.keys_changed();
+            }
             result != Recorded::Waiting
         });
         let w = with.clone();
@@ -109,6 +112,7 @@ impl HotkeysPageController {
                 if let Some(action) = Action::from_id(&id) {
                     c.page.borrow_mut().unbind(&mut c.keymap.borrow_mut(), action, &text);
                     c.refresh();
+                    c.keys_changed();
                 }
             });
         });
@@ -118,6 +122,7 @@ impl HotkeysPageController {
                 if let Some(action) = Action::from_id(&id) {
                     c.page.borrow_mut().reset(&mut c.keymap.borrow_mut(), action);
                     c.refresh();
+                    c.keys_changed();
                 }
             });
         });
@@ -138,10 +143,18 @@ impl HotkeysPageController {
         self.refresh();
     }
 
-    /// Writes the keys that differ from the defaults into `current` (Save).
+    /// Writes the keys that differ from the defaults into `current`. It runs whenever the window applies its options, so
+    /// it leaves a recording that is waiting for a key alone (opening the window again starts the page afresh).
     pub fn save(&self, current: &mut AppSettings) {
-        self.page.borrow_mut().cancel();
         current.hotkeys = table_to_json(&page::table(&self.keymap.borrow()));
+    }
+
+    /// The keys changed: the window applies them a moment later, like any other option ("Changes are saved at once").
+    fn keys_changed(&self) {
+        if let Some(window) = self.window() {
+            tracing::debug!("[Settings: Hotkeys] Keys changed, applied at once");
+            window.invoke_mark_edited();
+        }
     }
 
     fn window(&self) -> Option<SettingsWindow> {

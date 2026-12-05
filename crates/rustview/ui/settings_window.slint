@@ -274,7 +274,8 @@ export component SettingsWindow inherits Window {
     in-out property <bool> armed;
     property <bool> pending;
 
-    function mark-edited() {
+    // Public: the Hotkeys page (Rust) reports its changes through it too.
+    public function mark-edited() {
         if root.armed {
             root.pending = true;
         }
