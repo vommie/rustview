@@ -125,6 +125,8 @@ export component MainWindow inherits Window {
 
     in-out property <bool> is-table-view: false;
     in-out property <bool> is-modal-locked: false;
+    // Native Wayland: no window manager dims this window under a dialog, so the lock dims it fully itself.
+    in property <bool> dims-alone: false;
     // The Multiview hosts follow the lock and the tab grid by these events instead of looking every tick.
     callback modal-lock-changed();
     changed is-modal-locked => {
@@ -1465,7 +1467,7 @@ export component MainWindow inherits Window {
     }
 
     if root.is-modal-locked || root.is-fullscreen-locked : Rectangle {
-        background: #00000066;
+        background: root.dims-alone ? Theme.modal-scrim-alone : Theme.modal-scrim;
 
         modal-touch := TouchArea {
             clicked => {

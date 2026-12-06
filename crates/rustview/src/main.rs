@@ -167,6 +167,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     // Native Wayland: no program can read or set its window's place; KWin keeps it for RustView (`system::kwin`). X11 below is
     // unchanged.
     let native_wayland = window_system.window_system() == Some(window_system::WindowSystem::Wayland);
+    main_window.set_dims_alone(native_wayland);
     let main_weak_render = main_window.as_weak();
     // Background work that is not needed for the first frame starts after it, so that it does not compete with it for CPU: the
     // folder audit and the monitor diagnostics (subprocesses). Without a rendering notifier it starts at once.

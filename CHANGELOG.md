@@ -9,6 +9,13 @@ The entries before 0.3.82 were reconstructed from the git history (first to last
 
 ## [Unreleased]
 
+## [0.6.23] - 2026-12-06
+
+### Changed
+
+- Native Wayland: a window locked by a dialog or the Settings window is dimmed as strongly as on X11 (there KDE darkens
+  it on top of RustView's own dim; on Wayland RustView draws the whole dim itself).
+
 ## [0.6.22] - 2026-12-06
 
 ### Added

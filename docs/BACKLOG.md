@@ -47,7 +47,7 @@ Wayland lacks in general is in `docs/video_in_slint/WAYLAND.md`.
 
 ### B4 (CLEANUP #20, W2): dialogs bound to their window
 
-**Done in 0.6.22 under KWin** (`system/kwin/place.js`; the parent is not dimmed, `docs/wayland.md`).
+**Done in 0.6.22 under KWin** (`system/kwin/place.js`; since 0.6.23 the locked window draws the whole dim itself, `docs/wayland.md`).
 
 - **What:** on native Wayland a dialog is an ordinary window: winit 0.30 has no `xdg_toplevel.set_parent` and no xdg-dialog, so KWin
   neither keeps it above its parent nor dims the parent, and a click on the locked main window closes the dialogs.

@@ -51,7 +51,10 @@ struct Interface;
 
 #[zbus::interface(name = "io.github.vommie.rustview.Place")]
 impl Interface {
-    #[allow(clippy::unused_self, reason = "zbus calls the methods of an interface on the object it serves")]
+    #[allow(
+        clippy::unused_self,
+        reason = "zbus calls the methods of an interface on the object it serves"
+    )]
     fn moved(&self, x: i32, y: i32) {
         tracing::debug!(x, y, "[KWin: Place] The main window was moved");
         if let Ok(mut p) = REPORTED.lock() {

@@ -46,7 +46,7 @@ environment, not in the repository).
 | Missing monitor | position check against the X screen | - | KWin places it on a visible screen, the saved place stays | place 2500,1500 in rule and settings: opened at 325,6 (`t4-offscreen.png`); a window left half outside (-75,236) opened fully visible | two real monitors not available here |
 | Dragging files to other programs (W1) | XDND source + ghost window | not possible | Wayland drag source (`wl_data_device.start_drag`, `text/uri-list`) with the ghost card as drag icon; starts when the drag leaves the window | dragged a picture onto Dolphin: Dolphin's Copy/Link/Move menu, Copy Here gave an identical file (`dnd-mid.png`, `dnd-after.png`) | Copy only (no Move from RustView's side) |
 | Dropping files from other programs into RustView | not supported | not supported | not supported (Slint/winit map no file drops on any window system) | dragged from Dolphin onto RustView: refused, nothing copied (`dnd-in-mid.png`) | a feature of its own, on X11 too |
-| Dialogs tied to their window (W2) | `WM_TRANSIENT_FOR` + modal, KWin centers, dims, raises | ordinary windows; a click on the locked parent closed them | the KWin script centers a dialog on the window it came from and brings the modal dialog to the front when the parent is activated | Settings and Rename open centered on the main window; a click on the locked main window keeps Settings open and in front (`w2-open.png`, `w2-clicked.png`, `w8-rename.png`) | the parent is not dimmed (KWin's "Dialog Parent" effect needs a real parent); needs KWin |
+| Dialogs tied to their window (W2) | `WM_TRANSIENT_FOR` + modal, KWin centers, dims, raises | ordinary windows; a click on the locked parent closed them | the KWin script centers a dialog on the window it came from and brings the modal dialog to the front when the parent is activated | Settings and Rename open centered on the main window; a click on the locked main window keeps Settings open and in front (`w2-open.png`, `w2-clicked.png`, `w8-rename.png`) | KWin's "Dialog Parent" effect needs an X11 parent: since 0.6.23 the locked window draws the whole dim itself (`Theme.modal-scrim-alone`, measured: 28.5 % of the unlocked brightness on both); needs KWin |
 | Minimap pointer lock (W3) | XFixes hide + `XWarpPointer` | the rectangle followed the pointer | `CursorGrabMode::Locked` + relative motion (`zwp_pointer_constraints`, `zwp_relative_pointer`) through a winit application handler | relative test mouse: 40 motions arrive, the view moves with the mouse, the pointer is released on button up (`w3r-strip.png`) | an absolute pointer (tablet, the test pointer) sends no relative motion: the lock holds, the picture does not move until the release |
 | Multiview fullscreen on a monitor (W4) | `_NET_WM_FULLSCREEN_MONITORS` | winit borderless fullscreen | unchanged | middle click: fullscreen covers the whole output incl. the panel, Esc closes (`w4-fullscreen.png`, `w4-closed.png`) | monitor choice with two monitors not testable here |
 | Window position of "Reset window" (W5) | set by RustView | KWin decides | unchanged | - | no client placement on Wayland |
@@ -63,3 +63,11 @@ environment, not in the repository).
   menu (`x11-dnd-after.png`). Onto a native Wayland Dolphin the XDND drop finds no X11 window (as before 0.6.22: XWayland's
   RustView reaches X11 programs only; native Wayland RustView reaches both).
 - The minimap lock under XWayland is the unchanged X11 code (`XWarpPointer`); it was not run in this pass.
+
+## User decisions (questionnaire 2026-12-06, "wayland-decisions")
+
+- Dropping files from other programs onto RustView: not wanted; it stays as it is (no drop target on any window system).
+- Dragging files out of RustView offers Copy only (no Move), as now.
+- While a dialog or the Settings window is open, RustView dims the locked window itself on native Wayland (KWin's
+  "Dialog Parent" effect needs an X11 parent): since 0.6.23.
+- A window closed partly off-screen opens fully visible next time, as now.

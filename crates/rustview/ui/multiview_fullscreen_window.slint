@@ -38,6 +38,8 @@ export component MultiviewFullscreenWindow inherits Window {
     in-out property <bool> is-ready: false;
     // A dialog is open (opened from here, or from the main window while the fullscreen is open): nothing here reacts.
     in property <bool> is-modal-locked: false;
+    // Native Wayland: no window manager dims this window under a dialog, so the lock dims it fully itself.
+    in property <bool> dims-alone: false;
 
     callback request-close();
     // A click (or Esc) while a dialog is open.
@@ -192,7 +194,7 @@ export component MultiviewFullscreenWindow inherits Window {
     if root.is-modal-locked : Rectangle {
         width: 100%;
         height: 100%;
-        background: #00000066;
+        background: root.dims-alone ? Theme.modal-scrim-alone : Theme.modal-scrim;
 
         TouchArea {
             clicked => {

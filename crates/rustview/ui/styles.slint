@@ -42,6 +42,11 @@ export global Theme {
     out property <color> deleted-border: root.dark ? #6c7086 : #9ca0b0;
     out property <color> deleted-bg: root.dark ? #31324460 : #ccd0da60;
 
+    // The dim of a window locked by a dialog. On X11 KWin's "Dialog Parent" effect darkens the parent on top of it; on native
+    // Wayland it cannot, so the window draws the whole dim itself (`modal-scrim-alone`, measured to the same brightness).
+    out property <color> modal-scrim: #00000066;
+    out property <color> modal-scrim-alone: #000000b6;
+
     // Thumbnail Badge Palette (shared base design of all thumbnail badges)
     out property <color> badge-bg: #000000aa;
     out property <color> badge-text: #ffffff;
