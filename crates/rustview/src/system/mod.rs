@@ -8,6 +8,7 @@ pub mod dnd;
 pub mod error;
 pub mod file_handler;
 pub mod fs_access;
+pub mod kwin;
 pub mod log_settings;
 pub mod renderer;
 pub mod termination;

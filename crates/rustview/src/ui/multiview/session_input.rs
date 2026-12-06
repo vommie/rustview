@@ -122,7 +122,7 @@ impl Session {
     /// The minimap was pressed (0), dragged (1) or released (2), middle- (3) or right-clicked (4). During a drag the pointer is
     /// locked where it can be (see `pointer_lock`) and only how far it moves counts; else the rectangle follows the pointer.
     pub(super) fn zoom_minimap(&mut self, index: usize, x: f32, y: f32, phase: i32) {
-        super::pointer_lock::drag_phase(self.fs_xid, phase, &mut |locked_move| {
+        super::pointer_lock::drag_phase(self.fs_xid, &self.window, phase, &mut |locked_move| {
             let mut instance = self.instance.lock();
             match locked_move {
                 Some((dx, dy)) => instance.zoom_minimap_delta(index, dx, dy),

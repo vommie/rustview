@@ -18,6 +18,16 @@ pub fn config_dir() -> PathBuf {
     project_dirs().map_or_else(|| PathBuf::from("./config"), |dirs| dirs.config_dir().to_path_buf())
 }
 
+/// `$XDG_RUNTIME_DIR/rustview`: files that live only while `RustView` runs (the `KWin` script on Wayland); the cache folder when
+/// there is no runtime folder.
+pub fn runtime_dir() -> PathBuf {
+    project_dirs()
+        .and_then(|dirs| dirs.runtime_dir().map(std::path::Path::to_path_buf))
+        .unwrap_or_else(|| {
+            project_dirs().map_or_else(|| PathBuf::from("./runtime"), |dirs| dirs.cache_dir().join("runtime"))
+        })
+}
+
 /// `$XDG_STATE_HOME/rustview`: the log files and `mpv.log`.
 pub fn log_dir() -> PathBuf {
     project_dirs()

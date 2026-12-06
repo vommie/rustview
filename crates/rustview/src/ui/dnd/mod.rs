@@ -27,6 +27,7 @@ use std::sync::Arc;
 use std::time::Instant;
 
 mod batch_transfer;
+mod wayland_handover;
 use batch_transfer::BatchTransferRunner;
 
 pub struct DragStartParams<'a> {
@@ -191,6 +192,10 @@ impl BridgeDnd {
 
         window.set_drag_x(current_x);
         window.set_drag_y(current_y);
+
+        if wayland_handover::hand_over_if_outside(window, state, autoscroller, browse_scroller, current_x, current_y) {
+            return;
+        }
 
         autoscroller.update_cursor(window, current_x, current_y);
         browse_scroller.update(window, state, current_x, current_y);
@@ -365,6 +370,11 @@ impl BridgeDnd {
                     StatusBarBridge::warn(window, "Cannot move or copy files while a scan or refresh is running.");
                     return;
                 }
+            }
+            // On native Wayland a drop on another program happens when the drag leaves the window (`wayland_handover`); the XDND
+            // drop would only reach X11 programs through XWayland.
+            if crate::system::dnd::wayland_source::available() {
+                return;
             }
             let ordered_paths = state.read().get_selected_paths_ordered();
             let existing_paths: Vec<PathBuf> = ordered_paths.into_iter().filter(|p| p.exists()).collect();

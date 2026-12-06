@@ -35,6 +35,7 @@ mod views;
 mod wake_timer;
 
 pub use eligibility::OpenSummary;
+pub use pointer_lock::EventHook as PointerLockEventHook;
 
 /// Where the Multiviews of tabs report their events (decoded images, player events): the UI thread, through `handle`.
 pub fn event_sink(handle: MultiviewHandle) -> std::sync::Arc<dyn crate::viewer::multiview::events::MultiviewEventSink> {

@@ -45,7 +45,7 @@ pub enum Choice {
     /// A Wayland session in which `XWayland` was asked for (or that has no Wayland display): `RustView` runs as an X11 program, so the
     /// X11 features (dialog parents, dragging files out, the pointer lock) work as on X11.
     XWayland,
-    /// Native Wayland: the X11 features (dialog parents, dragging files out, the pointer lock) degrade.
+    /// Native Wayland: the X11 features take their Wayland paths (`KWin` for the window's place and the dialogs' parents).
     Wayland(WaylandReason),
     /// Neither a Wayland nor an X display: winit's own error ends the start, as it always did.
     NoDisplay,

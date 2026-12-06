@@ -60,3 +60,5 @@ test machine's display (VirGL), mpv's hardware decoding on Wayland and two monit
   "later" (cleanup branch, CLEANUP #19-#21); W4-W7 accepted as listed. The user ran no tests of their own ("passt", Claude's checks in the
   the test machine's Wayland session count). Default switched: a Wayland session runs on native Wayland, `RUSTVIEW_WINDOW_SYSTEM=x11` (or `xwayland`)
   asks for XWayland, an X11 session stays on X11 whatever the variable says. Settings > Debug: "Native Wayland" is Info (was Warning).
+- 2026-12-06 (0.6.22): W1, W2 and W3 have Wayland paths now, and the main window keeps its place through KWin; the current state,
+  the tests and what is left are in `docs/wayland.md`.

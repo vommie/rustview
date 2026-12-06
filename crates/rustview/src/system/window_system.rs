@@ -2,9 +2,10 @@
 //! window exists.
 //!
 //! An X11 session runs on X11. A Wayland session runs on native Wayland (user decision 2026-10-26 after the joint test of
-//! `video-in-slint` M7, `docs/video_in_slint/WAYLAND.md`): videos and everything over them are drawn by Slint, only the X11 features
-//! (dialogs that belong to their window, dragging files to other programs, the pointer lock) degrade; `RUSTVIEW_WINDOW_SYSTEM=x11`
-//! starts it as an X11 program through `XWayland`, where they exist. Every place
+//! `video-in-slint` M7, `docs/video_in_slint/WAYLAND.md`): videos and everything over them are drawn by Slint, the X11 features have
+//! Wayland paths of their own (`KWin` keeps the window's place and the dialogs' parents, `system::kwin`; dragging files out,
+//! `system::dnd::wayland_source`; the pointer lock, `ui::multiview::pointer_lock`); `RUSTVIEW_WINDOW_SYSTEM=x11` starts it as an
+//! X11 program through `XWayland`. Every place
 //! that depends on the window system (the clipboard tool, drag and drop, the logs) asks [`current`] instead of reading the
 //! environment, which says "Wayland" while the windows are X11 windows.
 
@@ -64,13 +65,17 @@ pub fn select_backend(selector: slint::BackendSelector, choice: Choice) -> slint
     match choice.window_system() {
         Some(WindowSystem::X11) => {
             event_loop.with_x11();
+            selector.with_winit_event_loop_builder(event_loop)
         }
         Some(WindowSystem::Wayland) => {
             event_loop.with_wayland();
+            // Relative pointer motion for the minimap's pointer lock (Slint does not forward device events).
+            selector
+                .with_winit_event_loop_builder(event_loop)
+                .with_winit_custom_application_handler(crate::ui::multiview::PointerLockEventHook)
         }
-        None => return selector,
+        None => selector,
     }
-    selector.with_winit_event_loop_builder(event_loop)
 }
 
 fn log_decision(decision: &Decision) {
@@ -106,7 +111,7 @@ fn log_decision(decision: &Decision) {
             tracing::info!(
                 window_system,
                 why,
-                "[Startup: WindowSystem] RustView runs on native Wayland ({REQUEST_VARIABLE}=x11 for XWayland); dialog parents, dragging files out and the pointer lock degrade"
+                "[Startup: WindowSystem] RustView runs on native Wayland ({REQUEST_VARIABLE}=x11 for XWayland)"
             );
         }
         Choice::NoDisplay => tracing::warn!(

@@ -9,6 +9,29 @@ The entries before 0.3.82 were reconstructed from the git history (first to last
 
 ## [Unreleased]
 
+## [0.6.22] - 2026-12-06
+
+### Added
+
+- Native Wayland under KDE Plasma: the main window opens where it was closed, from its first frame (KWin places it through
+  a window rule RustView writes when it quits), and maximized when it was closed maximized; restoring it then gives back
+  its last normal size at its last place. When that place is on no screen any more (a monitor was unplugged), KWin opens
+  it on a visible screen and the place is kept for the monitor's return. RustView adds one rule, "RustView: open the main
+  window where it was last", to `~/.config/kwinrulesrc` and backs the file up once (`kwinrulesrc.rustview-backup`); the
+  X11 window (`RUSTVIEW_WINDOW_SYSTEM=x11`) is never matched and keeps placing itself.
+- Native Wayland: media can be dragged from RustView to other programs (Dolphin, a browser, a mail), with the drag card
+  as the drag icon, as on X11.
+- Native Wayland: the minimap drag of a zoomed picture locks the pointer, so a slow, fine drag no longer stops at the
+  screen edge, as on X11.
+- Native Wayland under KDE Plasma: dialogs and the Settings window open centered on the window they were opened from, and
+  a click on the locked window brings the open dialog to the front instead of closing it, as on X11.
+
+### Changed
+
+- Settings: the window state keeps the place on native Wayland apart from the X11 place (`window.wayland_x`,
+  `window.wayland_y`, new optional fields; older settings files load unchanged, no migration).
+- Settings > Debug: the "Native Wayland" row no longer lists missing features.
+
 ## [0.6.21] - 2026-12-05
 
 ### Added

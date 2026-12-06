@@ -23,6 +23,11 @@ impl SystemDndHandler {
 
         let title = title.to_owned();
         let thumbnail: Option<PathBuf> = thumb_path.map(Path::to_path_buf).or_else(Self::fallback_icon_path);
+        // Native Wayland: no window follows the pointer; the same card becomes the drag icon when the drag leaves the window.
+        if super::wayland_source::available() {
+            super::wayland_source::prepare_icon(title, count, thumbnail);
+            return;
+        }
         let (stop, stopped) = mpsc::channel();
         *ACTIVE_GHOST.lock() = Some(stop);
         std::thread::Builder::new()

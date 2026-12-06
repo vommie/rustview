@@ -1,0 +1,295 @@
+//! The main window's place on native Wayland under `KWin`. Wayland lets no program read or set where its window is (on X11
+//! `RustView` does both itself). `KWin` can: at start `RustView` loads a small `KWin` script (`place.js`) over D-Bus that reports
+//! where the user moves the main window to; the place is saved with the window state (`WindowState::wayland_x/_y`); at
+//! quit a `KWin` window rule ("Apply initially", `rules.rs`) asks `KWin` to open the window there next time, and the script is
+//! removed. Size and the maximized state `RustView` restores itself (winit does both on Wayland). The same script ties `RustView`'s
+//! dialogs to the window they were opened from (centered on it, brought to the front when it is activated), which winit cannot
+//! ask for on Wayland. Off on X11 and without `KWin`. The family's recipe (`RustSearch` `src/kwin/`), verified on Plasma 6.8 Wayland.
+
+pub mod rules;
+
+use std::path::{Path, PathBuf};
+use std::sync::Mutex;
+
+use zbus::blocking::Connection;
+
+const KWIN: &str = "org.kde.KWin";
+const SCRIPTING: &str = "org.kde.kwin.Scripting";
+const SCRIPT: &str = include_str!("place.js");
+/// One name for the script, so a copy left by a crashed `RustView` is replaced at the next start.
+const PLUGIN: &str = "rustview_place";
+/// The main window's title (`ui/main.slint`): the script and the rule match it exactly, so the settings window, the
+/// dialogs and the Multiview fullscreen (all "`RustView` - ...") are never moved.
+pub const TITLE: &str = "RustView";
+
+/// The captions of `RustView`'s windows that are no dialogs besides the main window (`ui/multiview_fullscreen_window.slint`,
+/// `ui/log_window.slint`): the script ties every other window of `RustView` to its parent like a dialog.
+const NOT_DIALOGS: [&str; 2] = ["RustView - Fullscreen (Multiview)", "RustView - Log"];
+
+fn not_dialogs() -> String {
+    let quoted: Vec<String> = NOT_DIALOGS.iter().map(|c| format!("{c:?}")).collect();
+    format!("[{}]", quoted.join(", "))
+}
+
+/// Where the user last moved the main window to (`KWin`'s report, frame coordinates), until the app quits.
+static REPORTED: Mutex<Option<(i32, i32)>> = Mutex::new(None);
+/// The running helper (made on a worker thread at start).
+static HELPER: Mutex<Option<Helper>> = Mutex::new(None);
+
+/// Whether `KWin` ties `RustView`'s dialogs to their parents (native Wayland with the helper running): a click on a locked parent
+/// then brings the dialog to the front there, as on X11.
+pub fn manages_dialogs() -> bool {
+    HELPER.lock().is_ok_and(|h| h.is_some())
+}
+
+/// The main window's last reported place, `None` before the first move (and on X11).
+pub fn reported() -> Option<(i32, i32)> {
+    REPORTED.lock().ok().and_then(|p| *p)
+}
+
+struct Interface;
+
+#[zbus::interface(name = "io.github.vommie.rustview.Place")]
+impl Interface {
+    #[allow(clippy::unused_self, reason = "zbus calls the methods of an interface on the object it serves")]
+    fn moved(&self, x: i32, y: i32) {
+        tracing::debug!(x, y, "[KWin: Place] The main window was moved");
+        if let Ok(mut p) = REPORTED.lock() {
+            *p = Some((x, y));
+        }
+    }
+}
+
+#[derive(Debug)]
+struct Helper {
+    connection: Connection,
+    file: PathBuf,
+    /// `KWin`'s config folder, where its `kwinrulesrc` lives.
+    kwin_config: PathBuf,
+}
+
+/// Whether `KWin` runs on this (native Wayland) session's bus.
+fn kwin_present(c: &Connection) -> bool {
+    let owner = || -> zbus::Result<bool> {
+        let name = zbus::names::BusName::try_from(KWIN)?;
+        Ok(zbus::blocking::fdo::DBusProxy::new(c)?.name_has_owner(name)?)
+    };
+    owner().unwrap_or(false)
+}
+
+/// `KWin`'s config folder: `XDG_CONFIG_HOME` (or `HOME/.config`) of the `KWin` process, read from its environment, so the rule
+/// lands in the file `KWin` reads even when `RustView` runs with other XDG folders (a test profile). Falls back to `RustView`'s own.
+fn kwin_config_dir(c: &Connection) -> PathBuf {
+    let from_kwin = || -> Option<PathBuf> {
+        let name = zbus::names::BusName::try_from(KWIN).ok()?;
+        let pid = zbus::blocking::fdo::DBusProxy::new(c)
+            .ok()?
+            .get_connection_unix_process_id(name)
+            .ok()?;
+        // kwin_wayland itself is not dumpable (it holds a capability), so its environment is root's to read; its parent
+        // (kwin_wayland_wrapper) passed it the same one.
+        let mut pid = i32::try_from(pid).ok()?;
+        for _ in 0..3 {
+            let process = procfs::process::Process::new(pid).ok()?;
+            if let Ok(environ) = process.environ() {
+                return config_dir_from_environ(&environ);
+            }
+            pid = process.stat().ok()?.ppid;
+            if pid <= 1 {
+                return None;
+            }
+        }
+        None
+    };
+    from_kwin().unwrap_or_else(|| {
+        directories::BaseDirs::new().map_or_else(|| PathBuf::from("."), |b| b.config_dir().to_path_buf())
+    })
+}
+
+/// `XDG_CONFIG_HOME`, else `HOME/.config`, from a process environment.
+fn config_dir_from_environ(
+    environ: &std::collections::HashMap<std::ffi::OsString, std::ffi::OsString>,
+) -> Option<PathBuf> {
+    let var = |name: &str| {
+        environ
+            .get(std::ffi::OsStr::new(name))
+            .map(PathBuf::from)
+            .filter(|value| value.is_absolute())
+    };
+    var("XDG_CONFIG_HOME").or_else(|| var("HOME").map(|home| home.join(".config")))
+}
+
+/// The file name of `RustView`'s executable: `KWin` names a native Wayland window's resource after it.
+fn executable_name() -> String {
+    std::env::current_exe()
+        .ok()
+        .and_then(|p| p.file_name().map(|n| n.to_string_lossy().into_owned()))
+        .unwrap_or_else(|| "rustview".to_owned())
+}
+
+/// The script with this instance's D-Bus name, process id and the window's saved place filled in.
+fn script(service: &str, pid: u32, place: Option<(i32, i32)>) -> String {
+    SCRIPT
+        .replace("%SERVICE%", service)
+        .replace("%PID%", &pid.to_string())
+        .replace("%TITLE%", TITLE)
+        .replace("%NOT_DIALOGS%", &not_dialogs())
+        .replace(
+            "%PLACE%",
+            &place.map_or("null".to_owned(), |(x, y)| format!("{{ x: {x}, y: {y} }}")),
+        )
+}
+
+impl Helper {
+    fn start(runtime: &Path, place: Option<(i32, i32)>) -> zbus::Result<Option<Self>> {
+        let pid = std::process::id();
+        let service = format!("io.github.vommie.rustview.place_p{pid}");
+        let probe = Connection::session()?;
+        if !kwin_present(&probe) {
+            return Ok(None);
+        }
+        let kwin_config = kwin_config_dir(&probe);
+        drop(probe);
+        let connection = zbus::blocking::connection::Builder::session()?
+            .name(service.as_str())?
+            .serve_at("/Place", Interface)?
+            .build()?;
+        let helper = Self {
+            connection,
+            file: runtime.join("kwin-place.js"),
+            kwin_config,
+        };
+        helper.load(&service, pid, place)?;
+        Ok(Some(helper))
+    }
+
+    fn load(&self, service: &str, pid: u32, place: Option<(i32, i32)>) -> zbus::Result<()> {
+        let fail = |e: std::io::Error| zbus::Error::Failure(e.to_string());
+        if let Some(dir) = self.file.parent() {
+            std::fs::create_dir_all(dir).map_err(fail)?;
+        }
+        std::fs::write(&self.file, script(service, pid, place)).map_err(fail)?;
+        self.unload();
+        let id: i32 = self
+            .connection
+            .call_method(
+                Some(KWIN),
+                "/Scripting",
+                Some(SCRIPTING),
+                "loadScript",
+                &(self.file.to_string_lossy().into_owned(), PLUGIN),
+            )?
+            .body()
+            .deserialize()?;
+        if id < 0 {
+            return Err(zbus::Error::Failure("KWin did not load the script".into()));
+        }
+        // Plasma 6 names the script's object /Scripting/Script<id>; older versions /<id>.
+        let run = |path: String| {
+            self.connection
+                .call_method(Some(KWIN), path.as_str(), Some("org.kde.kwin.Script"), "run", &())
+                .map(drop)
+        };
+        run(format!("/Scripting/Script{id}")).or_else(|_| run(format!("/{id}")))?;
+        tracing::info!(id, "[KWin: Place] The place helper runs");
+        Ok(())
+    }
+
+    fn unload(&self) {
+        let _ = self
+            .connection
+            .call_method(Some(KWIN), "/Scripting", Some(SCRIPTING), "unloadScript", &(PLUGIN,));
+    }
+
+    /// Writes the window rule for `place` (`None` removes it) and lets `KWin` read it if it changed.
+    fn write_rule(&self, place: Option<(i32, i32)>) {
+        let path = rules::file(&self.kwin_config);
+        let class = rules::window_class(&executable_name(), rustview_core::util::app_identity::APP_ID);
+        match rules::update(&path, &class, TITLE, place) {
+            Ok(true) => {
+                tracing::info!(?place, "[KWin: Place] Window rule written");
+                if let Err(e) = self
+                    .connection
+                    .call_method(Some(KWIN), "/KWin", Some(KWIN), "reconfigure", &())
+                {
+                    tracing::warn!(error = %e, "[KWin: Place] KWin did not read the window rule again");
+                }
+            }
+            Ok(false) => {}
+            Err(e) => {
+                tracing::warn!(error = %e, path = %path.display(), "[KWin: Place] Could not write the window rule");
+            }
+        }
+    }
+}
+
+impl Drop for Helper {
+    fn drop(&mut self) {
+        self.unload();
+        let _ = std::fs::remove_file(&self.file);
+    }
+}
+
+/// Starts the helper on a worker thread when `RustView` runs as a native Wayland client and `KWin` runs (nothing on X11 or
+/// `XWayland`). `place` is the window's saved place (the rule opens it there; the script restores to it after a maximized
+/// start).
+pub fn start(wayland: bool, runtime: PathBuf, place: Option<(i32, i32)>) {
+    if !wayland {
+        return;
+    }
+    let spawned =
+        std::thread::Builder::new()
+            .name("kwin-place".into())
+            .spawn(move || match Helper::start(&runtime, place) {
+                Ok(Some(h)) => {
+                    if let Ok(mut slot) = HELPER.lock() {
+                        *slot = Some(h);
+                    }
+                }
+                Ok(None) => tracing::info!("[KWin: Place] No KWin: the window's place is left to the compositor"),
+                Err(e) => tracing::warn!(error = %e, "[KWin: Place] The place helper could not start"),
+            });
+    if let Err(e) = spawned {
+        tracing::warn!(error = %e, "[KWin: Place] The place helper could not start");
+    }
+}
+
+/// At quit: the rule for the window's last place (`None`: no place known, the rule goes), then the script goes. Does
+/// nothing when the helper never ran (X11, no `KWin`). Called once; later calls find no helper.
+pub fn finish(place: Option<(i32, i32)>) {
+    let helper = HELPER.lock().ok().and_then(|mut h| h.take());
+    if let Some(h) = helper {
+        h.write_rule(place);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn every_placeholder_of_the_script_is_filled() {
+        let s = script("io.github.vommie.rustview.place_p42", 42, Some((-5, 120)));
+        assert!(s.contains("const PLACE = { x: -5, y: 120 };"));
+        assert!(script("s", 1, None).contains("const PLACE = null;"));
+        assert!(!s.contains('%'), "a placeholder was left");
+        assert!(s.contains("const PID = 42;"));
+        assert!(s.contains("const SERVICE = \"io.github.vommie.rustview.place_p42\";"));
+        assert!(s.contains("const TITLE = \"RustView\";"));
+        assert!(s.contains("const NOT_DIALOGS = [\"RustView - Fullscreen (Multiview)\", \"RustView - Log\"];"));
+    }
+
+    #[test]
+    fn kwins_config_folder_comes_from_its_environment() {
+        let env = |pairs: &[(&str, &str)]| -> std::collections::HashMap<std::ffi::OsString, std::ffi::OsString> {
+            pairs.iter().map(|(k, v)| ((*k).into(), (*v).into())).collect()
+        };
+        let both = env(&[("HOME", "/home/a"), ("XDG_CONFIG_HOME", "/x/cfg"), ("PATH", "/usr/bin")]);
+        assert_eq!(config_dir_from_environ(&both), Some(PathBuf::from("/x/cfg")));
+        let home = env(&[("PATH", "/bin"), ("HOME", "/home/a")]);
+        assert_eq!(config_dir_from_environ(&home), Some(PathBuf::from("/home/a/.config")));
+        let relative = env(&[("XDG_CONFIG_HOME", "rel")]);
+        assert_eq!(config_dir_from_environ(&relative), None, "relative paths are ignored");
+        assert_eq!(config_dir_from_environ(&env(&[])), None);
+    }
+}

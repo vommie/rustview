@@ -6,8 +6,14 @@
 //! the host window when the drag starts (so there is room in every direction), every movement is read as the distance from there
 //! and the pointer is put back at once, and the release puts it where it was pressed.
 //!
-//! This is done on the X server (`XWarpPointer`, the cursor hidden with `XFixes`). Where it does not work (Wayland, a pointer that
-//! does not follow, no X connection) `begin` says so and the drag stays absolute: the rectangle under the pointer.
+//! On X11 this is done on the X server (`XWarpPointer`, the cursor hidden with `XFixes`). On native Wayland the compositor locks
+//! the pointer (`zwp_pointer_constraints`, winit's `CursorGrabMode::Locked`) and reports relative motion (`wayland.rs`). Where
+//! neither works (a pointer that does not follow, no X connection, a compositor without the protocol) `begin` says so and the drag
+//! stays absolute: the rectangle under the pointer.
+
+mod wayland;
+
+pub use wayland::EventHook;
 
 use crate::viewer::x11::PointerWarp;
 use std::cell::RefCell;
@@ -83,11 +89,21 @@ pub fn begin(host_xid: u64) -> bool {
 /// What a host does for a minimap pointer event of `phase` (0 press, 1 move, 2 release, 3/4 clicks): the lock begins on the press
 /// and ends on the release, and `apply` is called with the pointer's movement (`Some`) while it is locked, or with `None` for an
 /// ordinary event (the rectangle follows the pointer).
-pub fn drag_phase(host_xid: u64, phase: i32, apply: &mut dyn FnMut(Option<(i32, i32)>)) {
+/// `window` is the host window: on native Wayland it is the window whose pointer is locked.
+pub fn drag_phase<C: slint::ComponentHandle + 'static>(
+    host_xid: u64,
+    window: &slint::Weak<C>,
+    phase: i32,
+    apply: &mut dyn FnMut(Option<(i32, i32)>),
+) {
     match phase {
         0 => {
             apply(None);
-            begin(host_xid);
+            if wayland::native() {
+                wayland::begin(window);
+            } else {
+                begin(host_xid);
+            }
         }
         1 => {
             if is_active() {
@@ -107,12 +123,15 @@ pub fn drag_phase(host_xid: u64, phase: i32, apply: &mut dyn FnMut(Option<(i32, 
 }
 
 pub fn is_active() -> bool {
-    LOCK.with(|cell| cell.borrow().as_ref().is_some_and(|l| l.active))
+    wayland::is_active() || LOCK.with(|cell| cell.borrow().as_ref().is_some_and(|l| l.active))
 }
 
 /// How far the pointer was moved since the last call (device pixels), put back in the middle at once. `None` when it did not move
 /// or nothing is locked. A lock whose button is up (a release that was missed) ends here.
 pub fn take_delta() -> Option<(i32, i32)> {
+    if wayland::is_active() {
+        return wayland::take_delta();
+    }
     LOCK.with(|cell| {
         let mut slot = cell.borrow_mut();
         let lock = slot.as_mut().filter(|l| l.active)?;
@@ -132,6 +151,7 @@ pub fn take_delta() -> Option<(i32, i32)> {
 
 /// Lets go: the pointer is back where the drag started and visible again.
 pub fn end() {
+    wayland::end();
     LOCK.with(|cell| {
         if let Some(lock) = cell.borrow_mut().as_mut().filter(|l| l.active) {
             finish(lock);
@@ -141,7 +161,7 @@ pub fn end() {
 
 /// A drag holds the pointer: the host ticks until it ends (`service` notices a release that never arrived as an event).
 pub fn active() -> bool {
-    LOCK.with(|cell| cell.borrow().as_ref().is_some_and(|l| l.active))
+    is_active()
 }
 
 /// Called on every tick of a host: a lock that outlived its mouse button (the release never arrived) ends.

@@ -11,8 +11,10 @@
 //! by its rendering notifier at `RenderingSetup`, which runs after the window was created and before it is mapped.
 //!
 //! **Wayland:** winit 0.30 has neither an xdg parent nor xdg-dialog (and no window levels: `always-on-top` never worked there),
-//! so a dialog is an ordinary window; the application lock of the main window keeps it modal and a click on the locked main
-//! window closes the dialogs as before (`raise_open` returns false: winit cannot activate a window there).
+//! so a dialog is an ordinary window; the application lock of the main window keeps it modal. Under `KWin` `RustView`'s helper script
+//! (`system::kwin`) does what `WM_TRANSIENT_FOR` does on X11: it centers the dialog on its parent and brings it to the front when
+//! the parent is activated, so a click on the locked parent raises the dialog (`raise_open`). Without `KWin` a click on the locked
+//! main window closes the dialogs as before. The parent is not dimmed there.
 //!
 //! The settings window is both: dialogs open from it, and it is itself a modal child of the window it was opened from (the
 //! main window locks, a click on it brings the settings to the front instead of closing them).
@@ -295,6 +297,11 @@ pub fn raise_open() -> bool {
         .filter(|e| e.modal && e.parented.get() && e.is_visible())
         .max_by_key(|e| e.shown_at.get());
     let Some(dialog) = newest else {
+        // Native Wayland under KWin: the helper script brings the dialog to the front when its parent is activated (the click).
+        if crate::system::kwin::manages_dialogs() && modal_dialog_open() {
+            tracing::info!("[DialogParent] The locked parent was clicked; KWin brings the open dialog to the front");
+            return true;
+        }
         return false;
     };
     dialog.with_window(|w| w.with_winit_window(slint::winit_030::winit::window::Window::focus_window));

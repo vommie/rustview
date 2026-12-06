@@ -37,6 +37,8 @@ Wayland lacks in general is in `docs/video_in_slint/WAYLAND.md`.
 
 ### B3 (CLEANUP #19, W1): dragging files to other programs
 
+**Done in 0.6.22** (`system/dnd/wayland_source.rs`, `docs/wayland.md`).
+
 - **What:** no drag source to other programs on native Wayland. winit 0.30 offers none, and a Wayland data device of our own needs the
   serial of the pointer press that started the drag, which Slint does not hand out.
 - **Where:** `crates/rustview/src/system/dnd/`, `viewer/x11/xdnd.rs` (the X11 source side).
@@ -45,12 +47,16 @@ Wayland lacks in general is in `docs/video_in_slint/WAYLAND.md`.
 
 ### B4 (CLEANUP #20, W2): dialogs bound to their window
 
+**Done in 0.6.22 under KWin** (`system/kwin/place.js`; the parent is not dimmed, `docs/wayland.md`).
+
 - **What:** on native Wayland a dialog is an ordinary window: winit 0.30 has no `xdg_toplevel.set_parent` and no xdg-dialog, so KWin
   neither keeps it above its parent nor dims the parent, and a click on the locked main window closes the dialogs.
 - **Where:** `crates/rustview/src/ui/dialog_parent.rs` (`raise_open` returns false on Wayland).
 - **Why:** dialogs can disappear behind the main window and do not behave modally the way they do on X11.
 
 ### B5 (CLEANUP #21, W3): pointer lock of the minimap drag
+
+**Done in 0.6.22** (`ui/multiview/pointer_lock/wayland.rs`).
 
 - **What:** the minimap drag of a zoomed picture has no pointer lock on native Wayland; it falls back to the rectangle following the
   pointer. winit's `CursorGrabMode::Locked` plus relative pointer motion would do, but Slint does not forward device events.

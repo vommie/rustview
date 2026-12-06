@@ -67,7 +67,7 @@ pub(super) struct Session {
     /// Source of the live selection; only a Multiview opened from the Browse view follows it.
     pub(super) state: Option<Arc<RwLock<UiState>>>,
     pub(super) monitor: MonitorInfo,
-    /// The window's XID for the pointer lock of the minimap drag; 0 on native Wayland (the lock falls back).
+    /// The window's XID for the pointer lock of the minimap drag; 0 on native Wayland (the lock goes through the compositor there).
     pub(super) fs_xid: u64,
     pub(super) instance: SharedInstance,
     pub(super) tab_return: Option<TabReturn>,

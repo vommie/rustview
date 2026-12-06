@@ -797,14 +797,16 @@ impl SettingsDiff {
 
         if self.window_geometry_changed {
             changes.push(format!(
-                "Window: geometry (maximized: {} -> {}, size: {}x{} -> {}x{}, maximized size: {}x{} -> {}x{}, pos: {:?},{:?} -> {:?},{:?})",
+                "Window: geometry (maximized: {} -> {}, size: {}x{} -> {}x{}, maximized size: {}x{} -> {}x{}, pos: {:?},{:?} -> {:?},{:?}, Wayland place: {:?},{:?} -> {:?},{:?})",
                 old.window.is_maximized, new.window.is_maximized,
                 old.window.width, old.window.height,
                 new.window.width, new.window.height,
                 old.window.maximized_width, old.window.maximized_height,
                 new.window.maximized_width, new.window.maximized_height,
                 old.window.x, old.window.y,
-                new.window.x, new.window.y
+                new.window.x, new.window.y,
+                old.window.wayland_x, old.window.wayland_y,
+                new.window.wayland_x, new.window.wayland_y
             ));
         }
 

@@ -164,6 +164,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     // maximized state must be in place at that moment.
     let win_state = settings.get().window;
     let should_maximize = win_state.is_maximized;
+    // Native Wayland: no program can read or set its window's place; KWin keeps it for RustView (`system::kwin`). X11 below is
+    // unchanged.
+    let native_wayland = window_system.window_system() == Some(window_system::WindowSystem::Wayland);
     let main_weak_render = main_window.as_weak();
     // Background work that is not needed for the first frame starts after it, so that it does not compete with it for CPU: the
     // folder audit and the monitor diagnostics (subprocesses). Without a rendering notifier it starts at once.
@@ -198,6 +201,10 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             }
             slint::RenderingState::AfterRendering => {
                 startup_clock::mark_first_frame();
+                // Native Wayland: the objects for dragging files to other programs (once, after the first frame).
+                if native_wayland && let Some(window) = main_weak_render.upgrade() {
+                    rustview::system::dnd::wayland_source::attach(window.window());
+                }
                 let pending = after_first_frame_render.borrow_mut().take();
                 if let Some(start) = pending {
                     start();
@@ -222,9 +229,10 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let initial_width = win_state.width.max(MIN_WINDOW_WIDTH);
     let initial_height = win_state.height.max(MIN_WINDOW_HEIGHT);
     // A window that was closed maximized is created with the size it had then: its first frame already has the size the
-    // window manager maximizes it to, so nothing is laid out again.
+    // window manager maximizes it to, so nothing is laid out again. Native Wayland: the compositor's first configure already
+    // carries the maximized size, and the size the window is created with is the one it gets back when it is restored.
     let (creation_width, creation_height) =
-        if should_maximize && win_state.maximized_width > 0 && win_state.maximized_height > 0 {
+        if should_maximize && !native_wayland && win_state.maximized_width > 0 && win_state.maximized_height > 0 {
             (win_state.maximized_width, win_state.maximized_height)
         } else {
             (initial_width, initial_height)
@@ -234,6 +242,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     // enough for that and costs one short connection; the monitor detection starts subprocesses (kscreen-doctor, xrandr) and
     // must not delay the first window. Without an X screen (Wayland) the compositor places the window.
     let target_position = match (win_state.x, win_state.y) {
+        _ if native_wayland => None,
         (Some(x), Some(y)) => match rustview::viewer::x11_root_size() {
             Some((width, height))
                 if (0..width.saturating_as::<i32>()).contains(&(x + 50))
@@ -301,8 +310,10 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 
             let is_window_ready = xid_opt.is_some() || cur_size.width > 0;
 
+            // Wayland has no X state to ask: the window counts as maximized once winit says so (the first configure).
+            let maximized_now = x11_max.or_else(|| (native_wayland && win.is_maximized()).then_some(true));
             if should_maximize {
-                if x11_max == Some(true) {
+                if maximized_now == Some(true) {
                     let mut t = tracker_watcher.lock();
                     t.is_maximized = true;
                     t.initialization_settled = true;
@@ -420,6 +431,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     }
 
     // Close request (title bar, Alt+F4, termination signal): persist the window state, then shut everything down in order.
+    let settings_at_quit = settings.clone();
     let main_weak_close = main_window.as_weak();
     let bridge_weak = Rc::downgrade(&bridge);
     main_window.window().on_close_requested(move || {
@@ -427,7 +439,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             return CloseRequestResponse::HideWindow;
         }
         if let Some(w) = main_weak_close.upgrade() {
-            persist_window_geometry(&w, &tracker, &settings);
+            persist_window_geometry(&w, &tracker, &settings, native_wayland);
         }
         if let Some(bridge) = bridge_weak.upgrade() {
             bridge.shutdown();
@@ -441,6 +453,13 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     tracing::info!("RustView UI & Storage Engine Ready.");
     startup_clock::mark("BridgeReady");
 
+    // Wayland under KWin: KWin reports the window's moves, and at quit a window rule opens it there next time.
+    rustview::system::kwin::start(
+        native_wayland,
+        app_dirs::runtime_dir(),
+        win_state.wayland_x.zip(win_state.wayland_y),
+    );
+
     startup_clock::mark("EventLoop");
     let result = main_window.run();
 
@@ -448,6 +467,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         tracing::warn!("[Shutdown: EventLoop] The event loop ended without a close request; shutting down now");
         bridge.shutdown();
     }
+    let saved = settings_at_quit.get().window;
+    rustview::system::kwin::finish(saved.wayland_x.zip(saved.wayland_y));
     result?;
 
     tracing::info!("[RustView: Shutdown] Event loop finished. Application exiting cleanly.");
@@ -459,7 +480,12 @@ fn persist_window_geometry(
     w: &MainWindow,
     tracker: &parking_lot::Mutex<WindowGeometryTracker>,
     settings: &SettingsManager,
+    native_wayland: bool,
 ) {
+    if native_wayland {
+        persist_wayland_window_state(w, tracker, settings);
+        return;
+    }
     let win = w.window();
     let slint_max = win.is_maximized();
     let xid_opt = rustview::viewer::get_raw_window_xid(win);
@@ -513,5 +539,51 @@ fn persist_window_geometry(
         saved_size = format!("{}x{}", final_width, final_height),
         active_screen_x = t.active_monitor_x,
         "[Shutdown: WindowState] Persisted window geometry and monitor anchor cleanly"
+    );
+}
+
+/// Native Wayland: the size and the maximized state come from winit, the place from `KWin` (`system::kwin`; frame coordinates,
+/// kept in `wayland_x`/`wayland_y`). The X11 place (`x`/`y`) is left as the last X11 run saved it: Wayland reports no place to
+/// winit, so `position()` would overwrite it with 0,0.
+fn persist_wayland_window_state(
+    w: &MainWindow,
+    tracker: &parking_lot::Mutex<WindowGeometryTracker>,
+    settings: &SettingsManager,
+) {
+    let win = w.window();
+    let cur_size = win.size();
+    let t = tracker.lock();
+    let is_max = win.is_maximized() || (!t.initialization_settled && t.is_maximized);
+    let normal_size = !is_max && cur_size.width >= MIN_WINDOW_WIDTH && cur_size.height >= MIN_WINDOW_HEIGHT;
+
+    let mut current_settings = settings.get();
+    let window = &mut current_settings.window;
+    window.is_maximized = is_max;
+    if is_max && cur_size.width >= MIN_WINDOW_WIDTH && cur_size.height >= MIN_WINDOW_HEIGHT {
+        window.maximized_width = cur_size.width;
+        window.maximized_height = cur_size.height;
+    }
+    window.width = if normal_size {
+        cur_size.width
+    } else {
+        t.last_unmaximized_width
+    };
+    window.height = if normal_size {
+        cur_size.height
+    } else {
+        t.last_unmaximized_height
+    };
+    if let Some((x, y)) = rustview::system::kwin::reported() {
+        window.wayland_x = Some(x);
+        window.wayland_y = Some(y);
+    }
+    let saved = window.clone();
+    settings.save_quiet(&current_settings);
+
+    tracing::info!(
+        is_max,
+        place = ?saved.wayland_x.zip(saved.wayland_y),
+        saved_size = format!("{}x{}", saved.width, saved.height),
+        "[Shutdown: WindowState] Persisted the window state (native Wayland)"
     );
 }

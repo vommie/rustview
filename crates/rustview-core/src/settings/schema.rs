@@ -222,6 +222,10 @@ pub struct WindowState {
     /// this size, so its first frame already has the size the window manager maximizes it to.
     pub maximized_width: u32,
     pub maximized_height: u32,
+    /// The window's place on native Wayland under `KWin` (frame coordinates, as `KWin` reported the user's last move). Kept apart
+    /// from `x`/`y`, which are X11 client coordinates; X11 runs never read or write these. `None` = never moved there.
+    pub wayland_x: Option<i32>,
+    pub wayland_y: Option<i32>,
 }
 
 impl Default for WindowState {
@@ -234,6 +238,8 @@ impl Default for WindowState {
             is_maximized: DEFAULT_WINDOW_MAXIMIZED,
             maximized_width: 0,
             maximized_height: 0,
+            wayland_x: None,
+            wayland_y: None,
         }
     }
 }

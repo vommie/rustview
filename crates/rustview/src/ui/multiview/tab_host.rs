@@ -164,9 +164,10 @@ pub fn bind(window: &MainWindow, handle: MultiviewHandle) {
     });
     bus.on_tile_pan(|index, dx, dy| act(|mv| mv.zoom_pan(index.max(0).saturating_as::<usize>(), dx, dy)));
     bus.on_minimap_pointer(|index, x, y, phase| {
-        let xid = with_host(|h| h.main_xid).unwrap_or(0);
+        let (xid, window) = with_host(|h| (h.main_xid, h.window.clone())).unwrap_or((0, None));
+        let window = window.unwrap_or_default();
         act(|mv| {
-            super::pointer_lock::drag_phase(xid, phase, &mut |locked_move| match locked_move {
+            super::pointer_lock::drag_phase(xid, &window, phase, &mut |locked_move| match locked_move {
                 Some((dx, dy)) => mv.zoom_minimap_delta(index.max(0).saturating_as::<usize>(), dx, dy),
                 None => mv.zoom_minimap(index.max(0).saturating_as::<usize>(), x, y, phase),
             });
@@ -421,7 +422,7 @@ fn run(action: UiAction) {
 /// Places the instance of the active tab in the viewer area and shows it. Called whenever the area or the tab may have changed;
 /// the instance ignores a surface it already has.
 pub fn sync(window: &MainWindow, instance: &SharedInstance) {
-    // The pointer lock of the minimap drag needs the X11 window (0 on Wayland, where it falls back).
+    // The pointer lock of the minimap drag needs the X11 window (0 on Wayland, where the compositor locks it).
     let main_xid = get_slint_window_xid(window.window()).unwrap_or(0);
     let scale = window.window().scale_factor();
     let area = window.invoke_multiview_viewport();

@@ -407,7 +407,7 @@ fn window_system_check(display: &DisplayFacts) -> Check {
             Status::Info,
             "Native Wayland",
             format!(
-                "everything works except: dialogs are not tied to their window, files cannot be dragged to other programs, the minimap drag has no pointer lock{reason}"
+                "every feature works; under KWin it also keeps the window's place and ties dialogs to their window{reason}"
             ),
         ),
         WindowSystemKind::NoDisplay => health(

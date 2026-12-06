@@ -7,6 +7,7 @@ use std::sync::mpsc::Sender;
 mod drop;
 mod ghost;
 mod ghost_image;
+pub mod wayland_source;
 
 /// Edge length of the ghost window's thumbnail/icon slot (`ghost_image` draws it at this size).
 const GHOST_ICON_SIZE_PX: u32 = 24;
