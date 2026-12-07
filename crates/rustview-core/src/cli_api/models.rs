@@ -139,3 +139,37 @@ pub struct ApiErrorResponse {
     pub success: bool,
     pub error: String,
 }
+
+/// The answer of `regenerate-thumbnail`.
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+pub struct ApiRegenerateThumbnailResponse {
+    pub success: bool,
+    /// A record for the file was found (by id or by path).
+    pub found: bool,
+    /// The file was read again and its thumbnail (and video preview frames) were made anew.
+    pub regenerated: bool,
+    /// The file was complete when it was looked at (exists, not empty, no process writing to it, a readable video header).
+    pub ready: bool,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub media_id: Option<u64>,
+    /// How the record was found: `id` (the id named the record at the path, or the id alone was given) or `path`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub matched_by: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub full_path: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub media_type: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub width: Option<u32>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub height: Option<u32>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub duration_ms: Option<u64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub file_hash: Option<String>,
+    /// The number of video preview frames stored with the thumbnail.
+    pub preview_frames: u32,
+    /// A running `RustView` of this library was told (D-Bus signal sent; it may also run on no instance at all).
+    pub notified: bool,
+    pub message: String,
+}

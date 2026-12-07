@@ -38,7 +38,11 @@ impl Outcome {
 
 /// The record named `filename` in the folder `folder_path`, if the folder and the record exist (names compare without case, as
 /// everywhere in the API).
-fn find_record(lib: &Library, folder_path: &Path, filename: &str) -> Result<Option<(FolderId, MediaRecord)>, ApiError> {
+pub(super) fn find_record(
+    lib: &Library,
+    folder_path: &Path,
+    filename: &str,
+) -> Result<Option<(FolderId, MediaRecord)>, ApiError> {
     let Some(folder) = lib.folders().get_folder_by_path(folder_path)? else {
         return Ok(None);
     };

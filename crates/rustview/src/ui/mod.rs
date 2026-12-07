@@ -11,6 +11,7 @@ pub mod dialog_fit;
 pub mod dialog_parent;
 pub mod dnd;
 pub mod dock;
+pub mod external_changes;
 pub mod favorites;
 pub mod file_dialogs;
 pub mod folder_dialogs;

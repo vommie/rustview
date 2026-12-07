@@ -48,6 +48,11 @@ pub enum ApiCommand {
         replace: bool,
         json: bool,
     },
+    RegenerateThumbnail {
+        id: Option<u64>,
+        path: Option<PathBuf>,
+        json: bool,
+    },
 }
 
 /// The commands of the API as they are typed on the command line.
@@ -77,6 +82,9 @@ pub enum ApiSubcommand {
     /// Move a media record to the new path of its file (the file was moved already); keeps its tags, rating, hash and source
     #[command(aliases = ["move", "relink"])]
     MoveMedia(MoveMediaArgs),
+    /// Read a media file again and make its thumbnail (and video preview frames) anew; works with the app open or closed
+    #[command(aliases = ["refresh-thumbnail", "regen-thumbnail", "thumbnail"])]
+    RegenerateThumbnail(RegenerateThumbnailArgs),
 }
 
 #[derive(Debug, Clone, Args)]
@@ -129,6 +137,15 @@ pub struct MoveMediaArgs {
     pub replace: bool,
     #[command(flatten)]
     pub output: OutputArgs,
+}
+
+#[derive(Debug, Clone, Args)]
+pub struct RegenerateThumbnailArgs {
+    #[command(flatten)]
+    pub media: MediaPathArgs,
+    /// The media id `set-media` answered; with a path it is used when it names the record at that path
+    #[arg(long, value_name = "ID")]
+    pub id: Option<u64>,
 }
 
 #[derive(Debug, Clone, Args)]
@@ -241,6 +258,19 @@ impl ApiSubcommand {
                 replace: args.replace,
                 json: args.output.json,
             }),
+            Self::RegenerateThumbnail(args) => {
+                let path = args.media.path.or(args.media.positional_path);
+                if path.is_none() && args.id.is_none() {
+                    return Err(ApiError::MissingArgument(
+                        "A media id or a file path is required (--id <ID>, --path <PATH>)".into(),
+                    ));
+                }
+                Ok(ApiCommand::RegenerateThumbnail {
+                    id: args.id,
+                    path,
+                    json: args.media.output.json,
+                })
+            }
             Self::CheckHashes(args) => {
                 let hashes = collect_hashes(&args)?;
                 if hashes.is_empty() {
@@ -311,6 +341,43 @@ mod tests {
         let cli = TestCli::try_parse_from(std::iter::once("rustview").chain(args.iter().copied()))
             .map_err(|e| e.to_string())?;
         cli.command.into_command().map_err(|e| e.to_string())
+    }
+
+    #[test]
+    fn regenerate_thumbnail_takes_an_id_a_path_or_both() {
+        assert_eq!(
+            parse(&[
+                "regenerate-thumbnail",
+                "--id",
+                "42",
+                "--path",
+                "/media/clip.mp4",
+                "--json"
+            ]),
+            Ok(ApiCommand::RegenerateThumbnail {
+                id: Some(42),
+                path: Some("/media/clip.mp4".into()),
+                json: true
+            })
+        );
+        assert_eq!(
+            parse(&["thumbnail", "/media/clip.mp4"]),
+            Ok(ApiCommand::RegenerateThumbnail {
+                id: None,
+                path: Some("/media/clip.mp4".into()),
+                json: false
+            })
+        );
+        assert_eq!(
+            parse(&["refresh-thumbnail", "--id=7"]),
+            Ok(ApiCommand::RegenerateThumbnail {
+                id: Some(7),
+                path: None,
+                json: false
+            })
+        );
+        assert!(parse(&["regenerate-thumbnail", "--json"]).is_err_and(|e| e.contains("media id or a file path")));
+        assert!(parse(&["regenerate-thumbnail", "--id", "x"]).is_err());
     }
 
     #[test]

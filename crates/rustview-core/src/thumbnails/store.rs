@@ -17,6 +17,10 @@ use std::os::windows::fs::FileExt;
 
 pub const PACK_MAX_SIZE: u64 = 64 * 1024 * 1024; // 64 MiB per binary pack file
 
+/// The lock file every process that appends to the packs holds while it appends (the running app and a `rustview api`
+/// call that regenerates a thumbnail share one cache folder). Not a pack: `pack_stem` ignores it.
+const APPEND_LOCK_FILE: &str = "pack.lock";
+
 struct PackWriter {
     pack_id: u32,
     file: File,
@@ -26,6 +30,8 @@ struct PackWriter {
 pub struct PackStore {
     base_dir: PathBuf,
     writer: Mutex<PackWriter>,
+    /// Held (`flock`, exclusive) around every append, so two processes never write at the same offset.
+    append_lock: File,
     readers: RwLock<HashMap<u32, Arc<File>>>,
 }
 
@@ -64,10 +70,16 @@ impl PackStore {
             file,
             current_size,
         };
+        let append_lock = OpenOptions::new()
+            .create(true)
+            .truncate(false)
+            .write(true)
+            .open(base_dir.join(APPEND_LOCK_FILE))?;
 
         Ok(Self {
             base_dir: base_dir.to_path_buf(),
             writer: Mutex::new(writer),
+            append_lock,
             readers: RwLock::new(HashMap::new()),
         })
     }
@@ -90,22 +102,42 @@ impl PackStore {
         Ok(file)
     }
 
-    /// Thread-safe high-throughput append without per-item disk flush lock contention.
+    /// Appends one compressed thumbnail and returns where it is. Safe across threads (the writer mutex) and across processes:
+    /// the append lock is held while the end of the pack is read and the bytes are written, and the end is read from the
+    /// file each time (another process may have appended or rotated to a newer pack since), never from a cached size.
     pub fn append(&self, compressed_bytes: &[u8]) -> Result<ThumbnailLocation, ThumbnailError> {
         let len = compressed_bytes.len().saturating_as::<u32>();
 
         let mut writer = self.writer.lock();
+        self.append_lock.lock()?;
+        let result = self.append_locked(&mut writer, compressed_bytes, len);
+        if let Err(e) = self.append_lock.unlock() {
+            tracing::warn!(error = %e, "[PackStore] The append lock could not be released");
+        }
+        result
+    }
+
+    fn append_locked(
+        &self,
+        writer: &mut PackWriter,
+        compressed_bytes: &[u8],
+        len: u32,
+    ) -> Result<ThumbnailLocation, ThumbnailError> {
+        // Another process may have rotated to a newer pack: follow it, so packs are filled in order.
+        while self.pack_path(writer.pack_id.saturating_add(1)).exists() {
+            writer.pack_id = writer.pack_id.saturating_add(1);
+            writer.file = self.open_pack_for_append(writer.pack_id)?;
+            tracing::debug!(
+                pack_id = writer.pack_id,
+                "[PackStore] Following a pack another process rotated to"
+            );
+        }
+        writer.current_size = writer.file.seek(SeekFrom::End(0))?;
 
         if writer.current_size + u64::from(len) > PACK_MAX_SIZE {
             writer.pack_id += 1;
-            let new_path = self.pack_path(writer.pack_id);
-            writer.file = OpenOptions::new()
-                .create(true)
-                .truncate(false)
-                .read(true)
-                .write(true)
-                .open(&new_path)?;
-            writer.current_size = 0;
+            writer.file = self.open_pack_for_append(writer.pack_id)?;
+            writer.current_size = writer.file.seek(SeekFrom::End(0))?;
             tracing::info!(new_pack_id = writer.pack_id, "Rotated to new Pack container.");
         }
 
@@ -113,13 +145,20 @@ impl PackStore {
         writer.file.write_all(compressed_bytes)?;
         writer.current_size += u64::from(len);
 
-        let location = ThumbnailLocation {
+        Ok(ThumbnailLocation {
             pack_id: writer.pack_id,
             offset,
             length: len,
-        };
+        })
+    }
 
-        Ok(location)
+    fn open_pack_for_append(&self, pack_id: u32) -> Result<File, ThumbnailError> {
+        Ok(OpenOptions::new()
+            .create(true)
+            .truncate(false)
+            .read(true)
+            .write(true)
+            .open(self.pack_path(pack_id))?)
     }
 
     /// Reads compressed thumbnail slice via high-speed atomic pread syscalls.
@@ -265,5 +304,55 @@ fn read_exact_at(file: &File, buf: &mut [u8], offset: u64) -> Result<(), std::io
         let mut f = file;
         f.seek(SeekFrom::Start(offset))?;
         f.read_exact(buf)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A fake JPEG of `len` bytes whose body is `fill` (the store checks only the magic bytes).
+    fn jpeg(fill: u8, len: usize) -> Vec<u8> {
+        let mut bytes = vec![fill; len];
+        bytes[0] = 0xFF;
+        bytes[1] = 0xD8;
+        bytes
+    }
+
+    #[test]
+    fn two_stores_on_one_folder_never_overwrite_each_other() {
+        // Two stores on one folder stand for the running app and a `rustview api` call: each opened the pack when it
+        // started, so a size remembered from then would make the second writer overwrite the first one's bytes.
+        let dir = tempfile::tempdir().expect("temp dir");
+        let app = PackStore::open(dir.path()).expect("open app store");
+        let cli = PackStore::open(dir.path()).expect("open cli store");
+
+        let a = app.append(&jpeg(1, 100)).expect("append a");
+        let b = cli.append(&jpeg(2, 200)).expect("append b");
+        let c = app.append(&jpeg(3, 300)).expect("append c");
+
+        assert_eq!(a.offset, 0);
+        assert_eq!(b.offset, 100, "the second store appends after the first one's bytes");
+        assert_eq!(c.offset, 300, "the first store appends after the second one's bytes");
+        assert_eq!(app.read(a).expect("read a"), jpeg(1, 100));
+        assert_eq!(app.read(b).expect("read b"), jpeg(2, 200));
+        assert_eq!(cli.read(c).expect("read c"), jpeg(3, 300));
+    }
+
+    #[test]
+    fn a_store_follows_a_pack_another_store_rotated_to() {
+        let dir = tempfile::tempdir().expect("temp dir");
+        let app = PackStore::open(dir.path()).expect("open app store");
+        let cli = PackStore::open(dir.path()).expect("open cli store");
+        // The other process filled pack 0 and went on in pack 1.
+        let big = usize::try_from(PACK_MAX_SIZE - 10).expect("pack size fits");
+        cli.append(&jpeg(4, big)).expect("fill pack 0");
+        let in_one = cli.append(&jpeg(5, 50)).expect("rotate to pack 1");
+        assert_eq!(in_one.pack_id, 1);
+
+        let next = app.append(&jpeg(6, 20)).expect("append after the rotation");
+        assert_eq!((next.pack_id, next.offset), (1, 50));
+        assert_eq!(cli.read(next).expect("read"), jpeg(6, 20));
+        assert!(!dir.path().join("pack-000002.bin").exists());
     }
 }

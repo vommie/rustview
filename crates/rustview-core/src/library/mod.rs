@@ -1,3 +1,4 @@
+pub mod change_signal;
 pub mod db;
 pub mod error;
 pub mod external_media_completer;

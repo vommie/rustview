@@ -56,6 +56,23 @@ impl SettingsStore {
         }
     }
 
+    /// The settings on disk, sanitized, without writing anything (no defaults saved, no backup of an unreadable file):
+    /// for headless readers such as `rustview api`, which must never change the app's files. `None` when the file is
+    /// missing or unreadable.
+    pub fn peek(&self) -> Option<AppSettings> {
+        let content = fs::read_to_string(&self.file_path).ok()?;
+        match serde_json::from_str::<AppSettings>(&content) {
+            Ok(mut settings) => {
+                Self::validate_and_sanitize(&mut settings);
+                Some(settings)
+            }
+            Err(e) => {
+                tracing::warn!(path = ?self.file_path, error = %e, "[SettingsStore] The settings cannot be read; defaults are used");
+                None
+            }
+        }
+    }
+
     /// Loads settings from disk with tolerant forward/backward compatibility.
     pub fn load(&self) -> AppSettings {
         if self.file_path.exists() {

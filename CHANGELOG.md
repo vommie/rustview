@@ -9,6 +9,30 @@ The entries before 0.3.82 were reconstructed from the git history (first to last
 
 ## [Unreleased]
 
+## [0.6.25] - 2026-12-07
+
+### Added
+
+- Command line: `rustview api regenerate-thumbnail [--id ID] [--path] PATH --json` (aliases `refresh-thumbnail`, `thumbnail`) reads
+  a media file again and makes its thumbnail and video preview frames anew, whether RustView is open or closed. The record's size,
+  dates, dimensions, duration, media type and MD5 are read again with it; tags, rating and source stay. The entry is named by the
+  id `set-media` answered, by its path, or both (a stale id falls back to the path). Exit code 0 = made anew, 2 = nothing to do
+  (unknown entry, entry deleted, file missing or still being written), 1 = the file cannot be read. RustCut calls it after every
+  successful render, so a new or re-rendered file shows its real thumbnail at once.
+- A running RustView shows such a change at once: the API sends a `MediaChanged` signal on the session bus, and the app reloads
+  that one entry and its thumbnail from the library (the grid tile or table row, the Info panel, the status bar, open tabs). It
+  reads only the library, never the file.
+
+### Fixed
+
+- Thumbnails written by the command line API while RustView runs (and by several API calls at once) can no longer overwrite each
+  other's bytes in the thumbnail store: every writer takes a lock on the store (`thumbnails/pack.lock`) and appends at the real
+  end of the pack file.
+- Completing an external program's entry (RustCut, PyCutRv) removes its placeholder hash from the duplicate index and drops video
+  preview frames of an earlier file.
+
+No migration: the library and the thumbnail store keep their format.
+
 ## [0.6.24] - 2026-12-07
 
 ### Fixed
@@ -1269,7 +1293,8 @@ First usable version: the application skeleton grew into a working media browser
 ### Added
 - Initial commit of the project.
 
-[Unreleased]: https://github.com/vommie/rustview/compare/v0.6.23...HEAD
+[Unreleased]: https://github.com/vommie/rustview/compare/v0.6.25...HEAD
+[0.6.25]: https://github.com/vommie/rustview/compare/v0.6.23...v0.6.25
 [0.6.23]: https://github.com/vommie/rustview/compare/v0.6.21...v0.6.23
 [0.6.21]: https://github.com/vommie/rustview/compare/v0.6.19...v0.6.21
 [0.6.19]: https://github.com/vommie/rustview/compare/v0.6.18...v0.6.19

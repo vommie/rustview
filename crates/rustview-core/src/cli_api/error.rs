@@ -25,4 +25,7 @@ pub enum ApiError {
 
     #[error("Media file not found: {0}")]
     MediaNotFound(String),
+
+    #[error("Thumbnail generation failed: {0}")]
+    Thumbnail(String),
 }

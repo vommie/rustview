@@ -35,7 +35,11 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 
     // 1. Standalone Headless CLI API for external tools (e.g. PyCut)
     if let Some(Command::Api { command } | Command::Direct(command)) = cli.command {
-        match rustview_core::cli_api::run_cli_api(command, &data_dir) {
+        let dirs = rustview_core::cli_api::ApiDirs {
+            data_dir: data_dir.clone(),
+            config_dir: config_dir.clone(),
+        };
+        match rustview_core::cli_api::run_cli_api(command, &dirs) {
             Ok(exit_code) => std::process::exit(exit_code),
             Err(e) => {
                 eprintln!("API Error: {e}");
@@ -419,6 +423,15 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         settings.clone(),
         &data_dir,
     ));
+    // Records other programs change (`rustview api regenerate-thumbnail`) show at once (`ui::external_changes`).
+    rustview::ui::external_changes::ExternalChanges {
+        window: main_window.as_weak(),
+        library: probe_library.clone(),
+        thumbnails: probe_thumbnails.clone(),
+        state: bridge.state().clone(),
+        tab_manager: bridge.tab_manager().clone(),
+    }
+    .start(&data_dir);
     // Developer probe: runs only when its environment variable names a plan.
     if let Err(reason) = rustview::ui::perf_probe::start_if_requested(rustview::ui::perf_probe::Context {
         window: main_window.as_weak(),

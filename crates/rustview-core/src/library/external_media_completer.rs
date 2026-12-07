@@ -21,6 +21,8 @@ pub struct ExternalMediaCompletionReport {
     pub failed_count: usize,
     pub elapsed_ms: u128,
     pub sources: Vec<String>,
+    /// Why each failed item could not be completed (`failed_count` of them), for callers that report it (the API).
+    pub failures: Vec<(MediaId, String)>,
 }
 
 /// Processed container holding completed media items ready to be committed and synchronized to UI in-place.
@@ -32,6 +34,8 @@ pub struct ProcessedCompletionItem {
     pub primary_pixels: Vec<u8>,
     pub primary_width: u32,
     pub primary_height: u32,
+    /// The hash the record had before (its entry in the hash index is replaced by the new one).
+    pub previous_hash: crate::media::FileHash,
 }
 
 /// Dedicated, decoupled subsystem managing the auto-completion of externally registered stub media files
@@ -298,6 +302,7 @@ impl<'a> ExternalMediaCompleter<'a> {
         let processed_results: Vec<Result<ProcessedCompletionItem, (MediaId, String)>> = candidates
             .into_par_iter()
             .map(|(media_id, file_path, old_record)| {
+                let previous_hash = old_record.file_hash;
                 let fs_meta = match std::fs::metadata(&file_path) {
                     Ok(m) => m,
                     Err(e) => return Err((media_id, e.to_string())),
@@ -444,6 +449,7 @@ impl<'a> ExternalMediaCompleter<'a> {
 
                 Ok(ProcessedCompletionItem {
                     media_id,
+                    previous_hash,
                     updated_record,
                     primary_loc,
                     preview_rec,
@@ -456,6 +462,7 @@ impl<'a> ExternalMediaCompleter<'a> {
 
         let mut successful_items = Vec::with_capacity(processed_results.len());
         let mut failed_count = 0usize;
+        let mut failures = Vec::new();
 
         for res in processed_results {
             match res {
@@ -467,6 +474,7 @@ impl<'a> ExternalMediaCompleter<'a> {
                         error = %err,
                         "[ExternalMediaCompleter: RetryNext] Could not complete stub item on this access (will retry on next access)"
                     );
+                    failures.push((mid, err));
                 }
             }
         }
@@ -487,12 +495,18 @@ impl<'a> ExternalMediaCompleter<'a> {
                 }
                 if let Some(ref p_rec) = item.preview_rec {
                     let _ = self.db.video_previews.put(&mut wtxn, &item.media_id, p_rec);
+                } else {
+                    // Frames of an earlier file (a re-rendered video, previews switched off since) must not stay.
+                    let _ = self.db.video_previews.delete(&mut wtxn, &item.media_id);
                 }
 
-                // Update hash secondary index
-                let _ = self
-                    .db
-                    .update_media_hash_index(&mut wtxn, item.media_id, None, Some(&rec.file_hash));
+                // Update hash secondary index (the stub's or the old file's hash leaves it)
+                let _ = self.db.update_media_hash_index(
+                    &mut wtxn,
+                    item.media_id,
+                    Some(&item.previous_hash),
+                    Some(&rec.file_hash),
+                );
             }
             let _ = wtxn.commit();
         }
@@ -515,6 +529,7 @@ impl<'a> ExternalMediaCompleter<'a> {
             failed_count,
             elapsed_ms,
             sources: Vec::new(),
+            failures,
         };
 
         (report, successful_items)
