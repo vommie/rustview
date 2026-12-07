@@ -17,10 +17,10 @@ The entries before 0.3.82 were reconstructed from the git history (first to last
   until the mouse pointer entered the fullscreen. The video now gets its picture size as soon as its tile starts, so it shows
   at once on the other monitor too.
 - Native Wayland: the Multiview fullscreen could also open with its video invisible for two more reasons, now and then. Its
-  media were laid out before the window knew its size (now it waits for the size; a picture then also showed as one flat color
-  until it was opened again), and the video's picture could be made in
-  the graphics context of another window, which this one cannot show (the fullscreen now checks its context when it first
-  draws and makes the video's picture again in the right one).
+  media were laid out before the window knew its size (now it waits for the size; a picture then also showed as one flat
+  color until it was opened again), and the video's picture could be made in the graphics context of another window, which
+  this one cannot show (the fullscreen now checks its context when it first draws and makes the video's picture again in the
+  right one).
 - Native Wayland under KWin: the main window's place was never remembered on some systems, so RustView always opened on the
   first monitor. KWin loaded RustView's helper script but did not run it (RustView started it by a script number that KWin
   gives out again after other scripts were removed). It is now started the way KWin runs every loaded script, it reports back
