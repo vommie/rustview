@@ -1,6 +1,7 @@
 // RustView's place helper, loaded into KWin by RustView on native Wayland and removed when it quits. Wayland tells
-// no program where its window is; KWin knows. The script reports where the user moved or resized RustView's main
-// window to, so RustView can open it there next time (through a KWin window rule). A window that opens maximized never
+// no program where its window is; KWin knows. The script reports every place RustView's main window gets while it is a normal
+// window (dragged, moved by a key, tiled, sent to another output), and for a maximized window sent to another output its normal
+// place moved along, so RustView can open it there next time (through a KWin window rule). A window that opens maximized never
 // had a normal place in KWin, so its first restore would land in the corner: the script puts it at PLACE (the place the
 // rule opens it at) instead. It also ties RustView's dialogs to the window they were opened from, as X11's WM_TRANSIENT_FOR
 // does (winit cannot say it on Wayland): a dialog opens centered on that window, and activating that window brings the
@@ -17,9 +18,85 @@ const MODAL_PREFIX = TITLE + " - ";
 // The app maximizes a window that was maximized at quit right as it appears.
 const OPENING_MS = 3000;
 
+// The place reported last and the one before (frame position and size, and the area of the output it was on, KWin's logical
+// coordinates).
+let last = null;
+let prev = null;
+// The normal place as it was while the window was maximized: where the first restore of a window that opened maximized goes.
+let whileMaximized = null;
+
+function sendPlace(w, x, y) {
+    const g = w.frameGeometry;
+    const place = { x: Math.round(x), y: Math.round(y), width: Math.round(g.width), height: Math.round(g.height),
+                    area: w.output ? w.output.geometry : null };
+    if (last && last.x === place.x && last.y === place.y) {
+        last = place;
+        return;
+    }
+    prev = last;
+    last = place;
+    callDBus(SERVICE, "/Place", "io.github.vommie.rustview.Place", "Moved", place.x, place.y);
+}
+
 function report(w) {
     const g = w.frameGeometry;
-    callDBus(SERVICE, "/Place", "io.github.vommie.rustview.Place", "Moved", Math.round(g.x), Math.round(g.y));
+    sendPlace(w, g.x, g.y);
+}
+
+// Every change of a normal window's place counts, however it came about: a drag (reported when it ends), a key, a tile, a move
+// to another output, a script.
+function onGeometry(w) {
+    if (w.move || w.resize || w.fullScreen || w.minimized || w.maximizeMode !== 0) {
+        return;
+    }
+    report(w);
+}
+
+// The window was just maximized or made fullscreen: when its geometry reached the new state a moment before the state itself (a
+// report of the maximized frame as a place), the place before it counts again.
+function onState(w) {
+    if (w.maximizeMode === 0 && !w.fullScreen) {
+        onGeometry(w);
+        return;
+    }
+    const g = w.frameGeometry;
+    if (last && prev && last.x === Math.round(g.x) && last.y === Math.round(g.y) && last.width === Math.round(g.width)
+        && last.height === Math.round(g.height)) {
+        last = prev;
+        prev = null;
+        callDBus(SERVICE, "/Place", "io.github.vommie.rustview.Place", "Moved", last.x, last.y);
+    }
+    whileMaximized = last;
+}
+
+// A maximized (or fullscreen) window went to another output (Window to Next Screen and the like): its last normal place moves
+// along to the new output, which is where KWin puts it when it is restored there, so the next start opens it on that output.
+function followOutput(w) {
+    if (w.maximizeMode === 0 && !w.fullScreen) {
+        onGeometry(w);
+        return;
+    }
+    if (!last || !last.area || !w.output) {
+        return;
+    }
+    const from = last.area;
+    const to = w.output.geometry;
+    if (from.x === to.x && from.y === to.y) {
+        return;
+    }
+    const x = Math.max(to.x, Math.min(last.x - from.x + to.x, to.x + to.width - Math.min(last.width, to.width)));
+    const y = Math.max(to.y, Math.min(last.y - from.y + to.y, to.y + to.height - Math.min(last.height, to.height)));
+    prev = last;
+    last = { x: Math.round(x), y: Math.round(y), width: last.width, height: last.height, area: to };
+    whileMaximized = last;
+    callDBus(SERVICE, "/Place", "io.github.vommie.rustview.Place", "Moved", last.x, last.y);
+}
+
+// The output the main window is on (KWin's: the one under its center), for the Multiview's "other monitor than the main window".
+function reportOutput(w) {
+    if (w.output) {
+        callDBus(SERVICE, "/Place", "io.github.vommie.rustview.Place", "Output", w.output.name);
+    }
 }
 
 function restoreToPlace(w) {
@@ -38,7 +115,8 @@ function restoreToPlace(w) {
             return; // dragged out of the maximized state: the user places it
         }
         const g = w.frameGeometry;
-        w.frameGeometry = { x: PLACE.x, y: PLACE.y, width: g.width, height: g.height };
+        const to = whileMaximized || PLACE; // PLACE, or where it went since (another output)
+        w.frameGeometry = { x: to.x, y: to.y, width: g.width, height: g.height };
     });
     w.interactiveMoveResizeStarted.connect(function () {
         armed = false;
@@ -103,9 +181,29 @@ function adopt(w) {
     if (!own(w) || w.caption !== TITLE) {
         return;
     }
+    if (PLACE) {
+        const g = w.frameGeometry;
+        last = { x: PLACE.x, y: PLACE.y, width: Math.round(g.width), height: Math.round(g.height),
+                 area: w.output ? w.output.geometry : null };
+        whileMaximized = last;
+    }
     w.interactiveMoveResizeFinished.connect(function () {
-        report(w);
+        onGeometry(w);
     });
+    w.frameGeometryChanged.connect(function () {
+        onGeometry(w);
+    });
+    w.maximizedChanged.connect(function () {
+        onState(w);
+    });
+    w.fullScreenChanged.connect(function () {
+        onState(w);
+    });
+    w.outputChanged.connect(function () {
+        reportOutput(w);
+        followOutput(w);
+    });
+    reportOutput(w);
     if (PLACE) {
         restoreToPlace(w);
     }

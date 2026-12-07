@@ -69,10 +69,12 @@ pub fn select_backend(selector: slint::BackendSelector, choice: Choice) -> slint
         }
         Some(WindowSystem::Wayland) => {
             event_loop.with_wayland();
-            // Relative pointer motion for the minimap's pointer lock (Slint does not forward device events).
+            // Relative pointer motion for the minimap's pointer lock (Slint does not forward device events); the Multiview
+            // fullscreen asks for its output before its window appears.
             selector
                 .with_winit_event_loop_builder(event_loop)
                 .with_winit_custom_application_handler(crate::ui::multiview::PointerLockEventHook)
+                .with_winit_window_attributes_hook(crate::ui::multiview::fullscreen_attributes_hook)
         }
         None => selector,
     }

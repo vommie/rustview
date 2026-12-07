@@ -26,6 +26,7 @@ mod session_convert;
 mod session_input;
 mod session_keys;
 mod session_video_bar;
+mod session_window;
 pub mod tab_host;
 mod tab_video_bar;
 mod time_badges;
@@ -35,6 +36,7 @@ mod views;
 mod wake_timer;
 
 pub use eligibility::OpenSummary;
+pub use fullscreen_mode::window_attributes_hook as fullscreen_attributes_hook;
 pub use pointer_lock::EventHook as PointerLockEventHook;
 
 /// Where the Multiviews of tabs report their events (decoded images, player events): the UI thread, through `handle`.

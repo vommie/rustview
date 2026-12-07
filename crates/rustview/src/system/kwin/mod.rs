@@ -33,6 +33,8 @@ fn not_dialogs() -> String {
 
 /// Where the user last moved the main window to (`KWin`'s report, frame coordinates), until the app quits.
 static REPORTED: Mutex<Option<(i32, i32)>> = Mutex::new(None);
+/// The output (connector name) `KWin` shows the main window on, as the script last reported it.
+static MAIN_OUTPUT: Mutex<Option<String>> = Mutex::new(None);
 /// The running helper (made on a worker thread at start).
 static HELPER: Mutex<Option<Helper>> = Mutex::new(None);
 
@@ -47,6 +49,12 @@ pub fn reported() -> Option<(i32, i32)> {
     REPORTED.lock().ok().and_then(|p| *p)
 }
 
+/// The output `KWin` shows the main window on (its connector name, e.g. `DP-1`): the one under the window's center, which is what
+/// X11 takes from the window's geometry. `None` before the script reported it (and on X11 and without `KWin`).
+pub fn main_output() -> Option<String> {
+    MAIN_OUTPUT.lock().ok().and_then(|o| o.clone())
+}
+
 struct Interface;
 
 #[zbus::interface(name = "io.github.vommie.rustview.Place")]
@@ -59,6 +67,17 @@ impl Interface {
         tracing::debug!(x, y, "[KWin: Place] The main window was moved");
         if let Ok(mut p) = REPORTED.lock() {
             *p = Some((x, y));
+        }
+    }
+
+    #[allow(
+        clippy::unused_self,
+        reason = "zbus calls the methods of an interface on the object it serves"
+    )]
+    fn output(&self, name: String) {
+        tracing::debug!(output = %name, "[KWin: Place] The main window is on this output");
+        if let Ok(mut o) = MAIN_OUTPUT.lock() {
+            *o = Some(name);
         }
     }
 }

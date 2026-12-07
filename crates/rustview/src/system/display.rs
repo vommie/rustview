@@ -72,6 +72,17 @@ impl MonitorInfo {
     }
 }
 
+/// What is known about where the main window is, to find "the main window's monitor".
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum MainUi {
+    /// Its geometry (X11: the window can tell where it is); the monitor under its center counts.
+    Geometry(i32, i32, u32, u32),
+    /// The output the compositor shows it on, by connector name (native Wayland, where a window cannot tell where it is).
+    Output(String),
+    /// Nothing: the primary monitor counts.
+    Unknown,
+}
+
 /// Central service responsible for querying, detecting, and resolving connected Linux monitors.
 pub struct SystemDisplayService;
 
@@ -181,12 +192,13 @@ impl SystemDisplayService {
     }
 
     /// Resolves the monitor onto which the fullscreen window should be placed.
-    pub fn resolve_target_monitor(
-        settings: &FullscreenSettings,
-        window_geom: Option<(i32, i32, u32, u32)>,
-    ) -> MonitorInfo {
-        let monitors = Self::detect_monitors();
+    pub fn resolve_target_monitor(settings: &FullscreenSettings, main_ui: &MainUi) -> MonitorInfo {
+        Self::pick_target_monitor(&Self::detect_monitors(), settings, main_ui)
+    }
 
+    /// The monitor for the fullscreen window among `monitors`: the specific one when it is set and connected, else the main
+    /// window's monitor or, with the fallback rule "different", another one.
+    fn pick_target_monitor(monitors: &[MonitorInfo], settings: &FullscreenSettings, main_ui: &MainUi) -> MonitorInfo {
         // 1. Primary rule: Specific monitor enabled and configured
         if settings.enable_specific_monitor && !settings.specific_monitor.trim().is_empty() {
             let target_connector = settings.specific_monitor.trim();
@@ -212,7 +224,7 @@ impl SystemDisplayService {
         }
 
         // 2. Identify the monitor currently hosting the Main UI
-        let main_ui_monitor = Self::find_main_ui_monitor(&monitors, window_geom);
+        let main_ui_monitor = Self::find_main_ui_monitor(monitors, main_ui);
 
         // 3. Fallback rule: evaluate if enabled
         if settings.enable_fallback_rule {
@@ -318,8 +330,14 @@ impl SystemDisplayService {
         }
     }
 
-    fn find_main_ui_monitor(monitors: &[MonitorInfo], window_geom: Option<(i32, i32, u32, u32)>) -> MonitorInfo {
-        if let Some((wx, wy, ww, wh)) = window_geom {
+    fn find_main_ui_monitor(monitors: &[MonitorInfo], main_ui: &MainUi) -> MonitorInfo {
+        if let MainUi::Output(name) = main_ui {
+            if let Some(m) = monitors.iter().find(|m| m.connector.eq_ignore_ascii_case(name)) {
+                return m.clone();
+            }
+            tracing::warn!(output = %name, "[SystemDisplayService] The main window's output is not among the monitors");
+        }
+        if let MainUi::Geometry(wx, wy, ww, wh) = *main_ui {
             let center_x = wx + (ww.saturating_as::<i32>() / 2);
             let center_y = wy + (wh.saturating_as::<i32>() / 2);
 
@@ -361,5 +379,72 @@ impl SystemDisplayService {
             refresh_rate: 60,
             is_primary: true,
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{MainUi, MonitorInfo, SystemDisplayService};
+    use rustview_core::settings::FullscreenSettings;
+
+    fn monitor(index: usize, connector: &str, x: i32) -> MonitorInfo {
+        MonitorInfo {
+            index,
+            connector: connector.to_owned(),
+            model: String::new(),
+            x,
+            y: 0,
+            width: 1920,
+            height: 1080,
+            refresh_rate: 60,
+            is_primary: index == 0,
+        }
+    }
+
+    fn different() -> FullscreenSettings {
+        FullscreenSettings {
+            enable_fallback_rule: true,
+            fallback_target: "different".to_owned(),
+            ..FullscreenSettings::default()
+        }
+    }
+
+    #[test]
+    fn the_main_windows_output_decides_on_wayland() {
+        let monitors = [monitor(0, "DP-1", 0), monitor(1, "DP-2", 1920)];
+        let on = |name: &str| MainUi::Output(name.to_owned());
+        let pick = |main: &MainUi| SystemDisplayService::pick_target_monitor(&monitors, &different(), main).connector;
+        assert_eq!(pick(&on("DP-2")), "DP-1", "main window right: the Multiview opens left");
+        assert_eq!(pick(&on("dp-1")), "DP-2", "main window left: the Multiview opens right");
+        assert_eq!(
+            pick(&on("HDMI-9")),
+            "DP-2",
+            "unknown output: the primary counts as the main window's"
+        );
+        assert_eq!(pick(&MainUi::Unknown), "DP-2");
+        let same = FullscreenSettings::default();
+        assert_eq!(
+            SystemDisplayService::pick_target_monitor(&monitors, &same, &on("DP-2")).connector,
+            "DP-2"
+        );
+    }
+
+    #[test]
+    fn the_geometry_decides_on_x11() {
+        let monitors = [monitor(0, "DP-1", 0), monitor(1, "DP-2", 1920)];
+        let main = MainUi::Geometry(2000, 100, 800, 600);
+        assert_eq!(
+            SystemDisplayService::pick_target_monitor(&monitors, &different(), &main).connector,
+            "DP-1"
+        );
+        let specific = FullscreenSettings {
+            enable_specific_monitor: true,
+            specific_monitor: "DP-2".to_owned(),
+            ..different()
+        };
+        assert_eq!(
+            SystemDisplayService::pick_target_monitor(&monitors, &specific, &main).connector,
+            "DP-2"
+        );
     }
 }

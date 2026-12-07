@@ -9,6 +9,18 @@ The entries before 0.3.82 were reconstructed from the git history (first to last
 
 ## [Unreleased]
 
+## [0.6.24] - 2026-12-07
+
+### Fixed
+
+- Native Wayland with several monitors: the Multiview fullscreen opens on the monitor chosen in Settings > Multiview > Displays,
+  fullscreen from its first frame, without first appearing on another monitor or at a smaller size and then jumping. "Different display
+  from Main UI" now finds the monitor the main window is really on (KWin tells it; before, the main window always counted as being on the
+  left monitor, so the Multiview always opened on the right one).
+- Native Wayland: the main window's place is remembered however it got there, not only after a drag with the mouse: moved with the
+  keyboard, tiled, sent to another monitor (also while maximized: it then opens maximized on that monitor, and a restore puts it back
+  at its normal place there).
+
 ## [0.6.23] - 2026-12-06
 
 ### Changed

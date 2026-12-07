@@ -11,31 +11,29 @@ use super::eligibility::OpenPlan;
 use super::handle::{self, MultiviewHandle, Pace};
 use super::router::{UiEventSink, execute};
 use super::session_convert::park_in_main_window;
+pub(super) use super::session_window::{existing_window, refresh_tooltips, window_weak};
+use super::session_window::{renew_window, resolve_monitor};
 use super::tab_host;
 use super::views::{self, ImageCache, ViewModels};
-use crate::system::{MonitorInfo, SystemDisplayService};
+use crate::system::MonitorInfo;
 use crate::ui::MainWindow;
 use crate::ui::MultiviewFullscreenWindow;
 use crate::ui::state::UiState;
-use crate::viewer::multiview::command::{MultiviewCommand, ZoomKey};
 use crate::viewer::multiview::instance::{MultiviewInstance, SharedInstance};
 use crate::viewer::multiview::route::{HostMode, UiAction};
-use crate::viewer::video_surface::FULLSCREEN_WINDOW;
 use crate::viewer::{TabId, ViewerTabManager};
 use parking_lot::RwLock;
 use rustview_core::settings::SettingsManager;
 use rustview_core::settings::schema::{
     MULTIVIEW_OPEN_POLL_MS, MULTIVIEW_OPEN_XID_ATTEMPTS, MULTIVIEW_SELECTION_DEBOUNCE_MS,
 };
-use rustview_core::util::cast::SaturatingAs;
 use rustview_core::util::hex_color;
-use slint::{CloseRequestResponse, Color, ComponentHandle, ModelRc, PhysicalPosition, PhysicalSize, Timer, TimerMode};
+use slint::{Color, ComponentHandle, ModelRc, PhysicalPosition, PhysicalSize, Timer, TimerMode};
 use std::cell::RefCell;
 use std::sync::Arc;
 use std::time::Duration;
 
 thread_local! {
-    static WINDOW: RefCell<Option<MultiviewFullscreenWindow>> = const { RefCell::new(None) };
     static SESSION: RefCell<Option<Session>> = const { RefCell::new(None) };
 }
 
@@ -207,133 +205,6 @@ pub(super) fn refresh_settings(settings: &SettingsManager) {
     });
 }
 
-fn create_window() -> Result<MultiviewFullscreenWindow, slint::PlatformError> {
-    let win = MultiviewFullscreenWindow::new()?;
-    win.set_dims_alone(
-        crate::system::window_system::current().window_system()
-            == Some(crate::system::window_system::WindowSystem::Wayland),
-    );
-    crate::ui::tooltip::install(&win);
-    crate::ui::dialog_parent::register_parent(&win, crate::ui::dialog_parent::Role::Fullscreen);
-    super::video_host::register(&win, FULLSCREEN_WINDOW, MultiviewFullscreenWindow::set_video_frames);
-    super::video_host::install_notifier(&win, FULLSCREEN_WINDOW);
-    super::session_video_bar::bind(&win);
-    super::action_bar::bind(
-        HostMode::Fullscreen,
-        &win,
-        |model| win.set_action_bars(model),
-        |event| run(|s| s.on_bar_event(event)),
-    );
-    super::pointer_events::install(win.window(), |pointer| with_session(|s| s.on_pointer(pointer)));
-    win.on_request_close(|| {
-        close_by_user();
-    });
-    win.on_modal_dismiss_requested(|| {
-        if !crate::ui::dialog_parent::raise_open() {
-            tracing::warn!("[Multiview: ModalLock] A dialog is open, but it cannot be brought to the front");
-        }
-    });
-    win.on_request_rename(|| run(|s| s.command(MultiviewCommand::Rename)));
-    win.on_request_delete(|| run(|s| s.command(MultiviewCommand::Delete)));
-    win.on_tile_clicked(|index, is_ctrl| run(|s| s.on_tile_click(index, is_ctrl)));
-    win.on_background_clicked(|is_ctrl| run(|s| s.on_click(is_ctrl)));
-    win.on_middle_clicked(|| {
-        close_by_user();
-    });
-    win.on_navigate(|forward| run(|_| UiAction::Navigate { forward }));
-    win.on_wheel(|delta| {
-        run(|_| match delta {
-            d if d < 0.0 => UiAction::Navigate { forward: true },
-            d if d > 0.0 => UiAction::Navigate { forward: false },
-            _ => UiAction::None,
-        });
-    });
-    win.on_tile_zoom_wheel(|index, delta, x, y| {
-        with_session(|s| s.zoom_wheel(index.max(0).saturating_as::<usize>(), delta, x, y));
-    });
-    win.on_tile_video_wheel(|index, delta, ctrl| {
-        with_session(|s| s.video_wheel(index.max(0).saturating_as::<usize>(), delta, ctrl));
-    });
-    win.on_tile_right_clicked(|index| with_session(|s| s.video_right_click(index.max(0).saturating_as::<usize>())));
-    win.on_tile_pan(|index, dx, dy| with_session(|s| s.zoom_pan(index.max(0).saturating_as::<usize>(), dx, dy)));
-    win.on_minimap_pointer(|index, x, y, phase| {
-        with_session(|s| s.zoom_minimap(index.max(0).saturating_as::<usize>(), x, y, phase));
-    });
-    win.on_minimap_slider(|index, code| {
-        with_session(|s| s.zoom_minimap_slider(index.max(0).saturating_as::<usize>(), code));
-    });
-    win.on_zoom_key(|key| {
-        if let Some(zoom) = ZoomKey::from_code(key) {
-            run(|s| s.command(MultiviewCommand::Zoom(zoom)));
-        }
-    });
-    win.on_crop_pointer(|index, phase, x, y, shift| {
-        with_session(|s| s.crop_pointer(index.max(0).saturating_as::<usize>(), phase, x, y, shift));
-    });
-    win.on_crop_ratio(|index, landscape| {
-        with_session(|s| s.crop_ratio(index.max(0).saturating_as::<usize>(), landscape));
-    });
-    win.on_edit_key(|code| {
-        let mut used = false;
-        run(|s| {
-            let (handled, action) = s.edit_key(code);
-            used = handled;
-            action
-        });
-        used
-    });
-    super::session_keys::install(&win);
-    win.on_gutter_drag_started(|index| with_session(|s| s.drag_started(index.max(0).saturating_as::<usize>())));
-    win.on_gutter_dragged(|_, distance| with_session(|s| s.dragged(distance)));
-    win.on_gutter_drag_finished(|_| with_session(Session::drag_finished));
-    win.on_gutter_reset(|| with_session(Session::reset_split));
-    win.on_gutter_swap(|index| with_session(|s| s.swap(index.max(0).saturating_as::<usize>())));
-    win.on_size_changed(|| with_session(Session::on_size_changed));
-    win.window().on_close_requested(|| {
-        if close_by_user() {
-            CloseRequestResponse::HideWindow
-        } else {
-            CloseRequestResponse::KeepWindowShown
-        }
-    });
-    Ok(win)
-}
-
-/// The tooltip settings changed: an open fullscreen window follows them (its bars show tooltips). UI thread only.
-pub(super) fn refresh_tooltips(appearance: &rustview_core::settings::schema::AppearanceSettings) {
-    if let Some(win) = existing_window() {
-        super::session_video_bar::apply_settings(&win, appearance);
-    }
-}
-
-/// The window, if it was made already (it is never made for this).
-pub(super) fn existing_window() -> Option<MultiviewFullscreenWindow> {
-    WINDOW.with(|cell| cell.borrow().as_ref().and_then(|win| win.as_weak().upgrade()))
-}
-
-/// The persistent window (created on first use); Slint component handles are not `Clone`, so callers upgrade the weak handle.
-pub(super) fn window_weak() -> Option<slint::Weak<MultiviewFullscreenWindow>> {
-    WINDOW.with(|cell| {
-        let mut slot = cell.borrow_mut();
-        if slot.is_none() {
-            match create_window() {
-                Ok(win) => *slot = Some(win),
-                Err(e) => tracing::error!(error = %e, "[Multiview: Window] Failed to create the Slint window"),
-            }
-        }
-        slot.as_ref().map(ComponentHandle::as_weak)
-    })
-}
-
-fn resolve_monitor(settings: &SettingsManager, main_window: &slint::Weak<MainWindow>) -> MonitorInfo {
-    let main_geom = main_window.upgrade().map(|w| {
-        let pos = w.window().position();
-        let size = w.window().size();
-        (pos.x, pos.y, size.width, size.height)
-    });
-    SystemDisplayService::resolve_target_monitor(&settings.get().fullscreen, main_geom)
-}
-
 fn prepare_window(
     win: &MultiviewFullscreenWindow,
     settings: &SettingsManager,
@@ -349,8 +220,11 @@ fn prepare_window(
     win.set_navigation(0);
     let appearance = &settings.get().appearance;
     super::session_video_bar::apply_settings(win, appearance);
-    win.window().set_position(PhysicalPosition::new(monitor.x, monitor.y));
-    win.window().set_size(PhysicalSize::new(monitor.width, monitor.height));
+    // On native Wayland the window was made fullscreen on its output (`renew_window`); a size would only be a wrong first guess.
+    if !super::fullscreen_mode::is_wayland() {
+        win.window().set_position(PhysicalPosition::new(monitor.x, monitor.y));
+        win.window().set_size(PhysicalSize::new(monitor.width, monitor.height));
+    }
 }
 
 /// Opens the Multiview with the tiles of `plan`. A Multiview that is already open is replaced. UI thread only.
@@ -387,14 +261,16 @@ fn launch(
     if session_generation().is_some() {
         close(false);
     }
+    let monitor = resolve_monitor(settings, main_window);
+    if super::fullscreen_mode::is_wayland() {
+        renew_window(&monitor, main_window);
+    }
     let Some(window) = window_weak() else {
         return false;
     };
     let Some(win) = window.upgrade() else {
         return false;
     };
-
-    let monitor = resolve_monitor(settings, main_window);
     let isolated = matches!(source, Source::Tab { .. });
     let tab_in_fullscreen = match &source {
         Source::Tab { tab, .. } => Some(tab.tab_id),

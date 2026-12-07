@@ -16,7 +16,7 @@ pub mod window_system;
 
 pub use clipboard::SystemClipboard;
 pub use desktop::{DesktopApp, DesktopIntegration};
-pub use display::{MonitorInfo, SystemDisplayService};
+pub use display::{MainUi, MonitorInfo, SystemDisplayService};
 pub use dnd::{DndExportMetrics, SystemDndHandler};
 pub use error::SystemHandlerError;
 pub use file_handler::SystemFileHandler;

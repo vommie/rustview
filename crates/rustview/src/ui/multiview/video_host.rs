@@ -42,9 +42,18 @@ pub fn register<W: ComponentHandle + 'static>(win: &W, id: HostWindowId, set_fra
 
 /// A rendering notifier that only forwards to the video hosts (for windows without a notifier of their own).
 pub fn install_notifier<W: ComponentHandle>(win: &W, id: HostWindowId) {
+    install_notifier_while(win, id, || true);
+}
+
+/// Like [`install_notifier`], for a window that host `id` may outlive or replace (the Multiview fullscreen on native Wayland, made
+/// anew for every open): it forwards only while `current` says this window is still the host, so a replaced window that is
+/// dropped later cannot tear down its successor's render context.
+pub fn install_notifier_while<W: ComponentHandle>(win: &W, id: HostWindowId, current: impl Fn() -> bool + 'static) {
     if let Err(e) = win.window().set_rendering_notifier(move |state, api| {
         crate::ui::perf_probe::on_rendering(&state);
-        hosts::on_rendering(id, &state, api);
+        if current() {
+            hosts::on_rendering(id, &state, api);
+        }
     }) {
         tracing::error!(window = id, error = %e, "[VideoSurface: Host] No rendering notifier; videos cannot be drawn here");
     }

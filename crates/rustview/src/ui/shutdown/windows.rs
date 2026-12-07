@@ -8,7 +8,7 @@ pub const WINDOWS: &[(&str, &str)] = &[
     ("MainWindow", "its close request starts the shutdown"),
     (
         "MultiviewFullscreenWindow",
-        "MultiviewHandle::shutdown closes the session (pinned or not) and hides the window; Slint destroys it when the event loop ends",
+        "MultiviewHandle::shutdown closes the session (pinned or not) and hides the window; Slint destroys it when the event loop ends (on native Wayland the window of the last open; the next open drops it and makes a new one)",
     ),
     (
         "SettingsWindow",
