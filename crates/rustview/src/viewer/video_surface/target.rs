@@ -97,6 +97,27 @@ impl VideoTarget {
         pixels.iter().any(|pixel| Some(pixel) != pixels.first())
     }
 
+    /// The pixel in the middle of the texture (RGBA; the context is current). A debug probe of the first frames of a render
+    /// context, never per frame: an alpha of 0 means mpv drew nothing into it.
+    pub fn center_pixel(&self, gl: &glow::Context) -> [u8; 4] {
+        let mut pixel = [0u8; 4];
+        // SAFETY: the context is current; the framebuffer is complete and `pixel` holds one RGBA pixel.
+        unsafe {
+            gl.bind_framebuffer(glow::READ_FRAMEBUFFER, Some(self.framebuffer));
+            gl.read_pixels(
+                (self.width / 2).saturating_as::<i32>(),
+                (self.height / 2).saturating_as::<i32>(),
+                1,
+                1,
+                glow::RGBA,
+                glow::UNSIGNED_BYTE,
+                glow::PixelPackData::Slice(Some(&mut pixel)),
+            );
+            gl.bind_framebuffer(glow::READ_FRAMEBUFFER, None);
+        }
+        pixel
+    }
+
     /// Reads the whole texture into `rgba` (`width * height * 4` bytes, row 0 of the texture first; the context is current). Once
     /// per move of a video to another window, never per frame.
     pub fn read_into(&self, gl: &glow::Context, rgba: &mut [u8]) {

@@ -30,20 +30,23 @@ pub struct CheckContext {
     pub in_app: bool,
 }
 
-/// The window system chosen at startup, and why it is native Wayland.
+/// The window system chosen at startup, and why it is native Wayland when that is not simply the session's default.
 pub fn window_system_facts() -> (WindowSystemKind, Option<String>) {
     match window_system::current() {
         Choice::X11Session => (WindowSystemKind::X11Session, None),
         Choice::XWayland => (WindowSystemKind::XWayland, None),
         Choice::NoDisplay => (WindowSystemKind::NoDisplay, None),
         Choice::Wayland(reason) => {
+            // A Wayland session runs RustView natively: nothing to explain then.
             let why = match reason {
-                WaylandReason::Session => format!("default; {REQUEST_VARIABLE}=x11 for XWayland"),
-                WaylandReason::Requested => format!("{REQUEST_VARIABLE}=wayland"),
-                WaylandReason::NoXDisplay => format!("{REQUEST_VARIABLE}=x11, but the session has no XWayland"),
-                WaylandReason::XDisplayUnreachable => format!("{REQUEST_VARIABLE}=x11, but XWayland does not answer"),
+                WaylandReason::Session => None,
+                WaylandReason::Requested => Some(format!("{REQUEST_VARIABLE}=wayland")),
+                WaylandReason::NoXDisplay => Some(format!("{REQUEST_VARIABLE}=x11, but the session has no XWayland")),
+                WaylandReason::XDisplayUnreachable => {
+                    Some(format!("{REQUEST_VARIABLE}=x11, but XWayland does not answer"))
+                }
             };
-            (WindowSystemKind::Wayland, Some(why))
+            (WindowSystemKind::Wayland, why)
         }
     }
 }

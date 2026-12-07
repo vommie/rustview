@@ -113,7 +113,7 @@ fn log_decision(decision: &Decision) {
             tracing::info!(
                 window_system,
                 why,
-                "[Startup: WindowSystem] RustView runs on native Wayland ({REQUEST_VARIABLE}=x11 for XWayland)"
+                "[Startup: WindowSystem] RustView runs on native Wayland"
             );
         }
         Choice::NoDisplay => tracing::warn!(

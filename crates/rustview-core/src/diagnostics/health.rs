@@ -404,7 +404,7 @@ fn window_system_check(display: &DisplayFacts) -> Check {
         ),
         WindowSystemKind::Wayland => health(
             "window_system",
-            Status::Info,
+            Status::Ok,
             "Native Wayland",
             format!(
                 "every feature works; under KWin it also keeps the window's place and ties dialogs to their window{reason}"
@@ -613,7 +613,7 @@ mod tests {
         display.window_system = WindowSystemKind::Wayland;
         display.wayland_reason = Some("RUSTVIEW_WINDOW_SYSTEM=wayland".into());
         let check = find(&in_memory(&display, None), "window_system");
-        assert_eq!(check.status, Status::Info);
+        assert_eq!(check.status, Status::Ok, "native Wayland is the normal case");
         assert!(check.detail.ends_with("(RUSTVIEW_WINDOW_SYSTEM=wayland)"));
 
         display.in_app = false;

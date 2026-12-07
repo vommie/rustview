@@ -56,6 +56,10 @@ impl MultiviewInstance {
                 self.start_tile(index);
             }
         }
+        // The new videos draw nothing until they have a texture size. The layout was made before they existed (the fullscreen
+        // opens at its final size, so no later geometry change sizes them): without this the picture waited for the first
+        // pointer event over the window.
+        self.size_video_textures();
         self.apply_audio();
         self.bump();
         tracing::info!(

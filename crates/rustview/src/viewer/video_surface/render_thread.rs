@@ -17,6 +17,9 @@ use rustview_core::util::cast::SaturatingAs;
 use slint::{Rgba8Pixel, SharedPixelBuffer};
 use std::sync::Arc;
 
+/// The frames of a render context whose center pixel the debug log reads back (alpha 0 = mpv drew nothing).
+const PROBED_FRAMES: [u32; 3] = [1, 10, 60];
+
 /// The render context of one binding and everything made in its GL context.
 struct Bound {
     epoch: u64,
@@ -33,6 +36,8 @@ struct Bound {
     /// mpv reported a video frame in this render context. Before that a render only clears to black (after a move mpv selects
     /// the video track again and decodes for a while), so nothing is handed to the UI and the window keeps the still.
     has_frame: bool,
+    /// Frames handed to the UI by this render context (the debug probe reads the first few back).
+    rendered: u32,
     redraw: Arc<dyn Fn() + Send + Sync>,
 }
 
@@ -143,6 +148,7 @@ fn bind(surface: u64, core: &RenderCore, channel: &Arc<Channel>, epoch: u64, bin
         rendered_size: (0, 0),
         newest: None,
         has_frame: false,
+        rendered: 0,
         redraw: binding.redraw,
     })
 }
@@ -214,6 +220,17 @@ impl Bound {
         }
         self.rendered_size = size;
         self.newest = Some(slot);
+        self.rendered += 1;
+        if PROBED_FRAMES.contains(&self.rendered) && tracing::enabled!(tracing::Level::DEBUG) {
+            let pixel = target.center_pixel(&self.gl);
+            tracing::debug!(
+                surface,
+                epoch = self.epoch,
+                frame = self.rendered,
+                rgba = ?pixel,
+                "[VideoSurface: Probe] Center pixel of a rendered frame"
+            );
+        }
         // SAFETY: this thread's context is current; the fence follows mpv's commands and is flushed so another context of the
         // share group can wait for it.
         let fence = unsafe {

@@ -216,3 +216,5 @@ workspace.windowList().forEach(function (w) {
     }
 });
 lastOwnActive = own(workspace.activeWindow) ? workspace.activeWindow : null;
+// RustView waits for this: the proof that KWin runs the script (a loaded script KWin never ran sends nothing).
+callDBus(SERVICE, "/Place", "io.github.vommie.rustview.Place", "Hello");

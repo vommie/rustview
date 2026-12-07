@@ -19,6 +19,12 @@ no cutouts, no pointer polling and no `overlay-add`/`osd-overlay`; mpv draws not
   notifier: at `RenderingSetup` the window's share group is captured and every surface attached to it gets its render context, at
   `BeforeRendering` the newest texture of each surface becomes the row of the window's `video-frames` model
   (`BorrowedOpenGLTextureBuilder`), at `RenderingTeardown` the surfaces lose their render context.
+  **The capture is checked at the first `BeforeRendering`** (`verify_group`, 0.6.26): a Wayland fullscreen window made a moment
+  before can report `RenderingSetup` while another window's context is current, and a video bound to that share group renders
+  textures the window cannot see (transparent). If the current context differs, the group is captured again and every surface
+  gets a new render context (`remake`, the video track is selected again through `track_restore`). As a second line, the first
+  frame of a surface is shown only when the window sees its fence (`is_sync`); otherwise the render context is made again (at
+  most `MAX_RESHARES` times).
 - **The texture has the size the picture is drawn at** (at most the video's own size): mpv always renders the whole, fitted picture;
   the canvas places, scales and clips it like a picture (`video_placement.rs`), so the video zoom, the minimap (the same texture in
   small) and the tab grid's scrolling need nothing from mpv.

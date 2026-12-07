@@ -48,6 +48,10 @@ pub struct Binding {
 /// again). It runs through `slint::invoke_from_event_loop`.
 pub type ReadyAction = Box<dyn FnOnce() + Send>;
 
+/// Called on the UI thread right before the render context of the current window is made again: returns the action that selects
+/// mpv's video track again once the new one exists (mpv disables it when a render context goes).
+pub type TrackRestore = Arc<dyn Fn() -> Option<ReadyAction> + Send + Sync>;
+
 #[derive(Default)]
 pub struct Exchange {
     pub wake: bool,
@@ -62,6 +66,8 @@ pub struct Exchange {
     pub ready_epoch: u64,
     /// UI actions waiting for the render context of `epoch`.
     pub on_ready: Vec<ReadyAction>,
+    /// How the player's video track is selected again when the window makes the render context again (set at attach).
+    pub track_restore: Option<TrackRestore>,
     /// The newest frame, not taken by the UI yet.
     pub ready: Option<Frame>,
     /// Slots the UI gave back, each with the fence after which the UI no longer reads it (`None`: it never drew it).

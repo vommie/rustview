@@ -154,6 +154,29 @@ impl ShareGroup {
         })
     }
 
+    /// Whether this is the share group of the context current on this thread now (Slint's, while it renders the window).
+    pub fn is_current(&self) -> bool {
+        match *self {
+            Self::Glx { context, .. } => glx_instance().is_some_and(|g| {
+                // SAFETY: a plain query of the calling thread's current context.
+                let current = unsafe { (g.glXGetCurrentContext)() };
+                current == context
+            }),
+            Self::Egl { context, .. } => egl_instance().is_some_and(|e| {
+                e.get_current_context()
+                    .is_some_and(|current| current.as_ptr() == context.as_ptr())
+            }),
+        }
+    }
+
+    /// The context's handle, for the log.
+    pub fn handle(&self) -> usize {
+        match *self {
+            Self::Glx { context, .. } => context.addr(),
+            Self::Egl { context, .. } => context.as_ptr().addr(),
+        }
+    }
+
     pub fn api(&self) -> NativeApi {
         match self {
             Self::Glx { .. } => NativeApi::Glx,

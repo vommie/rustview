@@ -83,10 +83,12 @@ pub(super) fn is_wayland() -> bool {
 }
 
 /// The window's handle for the fullscreen once it exists: its XID on X11, `Some(0)` on native Wayland as soon as winit made the
-/// window, `None` while it does not exist yet.
+/// window and Slint knows its size, `None` before. On Wayland the window exists before Slint took the size of the compositor's
+/// first configure: tiles laid out then were made for a 1x1 window and showed only the background until the next resize.
 pub(super) fn native_handle(window: &slint::Window) -> Option<u64> {
     if is_wayland() {
-        window.has_winit_window().then_some(0)
+        let size = window.size();
+        (window.has_winit_window() && size.width > 1 && size.height > 1).then_some(0)
     } else {
         get_raw_window_xid(window)
     }

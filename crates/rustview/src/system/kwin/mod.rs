@@ -1,10 +1,11 @@
 //! The main window's place on native Wayland under `KWin`. Wayland lets no program read or set where its window is (on X11
 //! `RustView` does both itself). `KWin` can: at start `RustView` loads a small `KWin` script (`place.js`) over D-Bus that reports
-//! where the user moves the main window to; the place is saved with the window state (`WindowState::wayland_x/_y`); at
-//! quit a `KWin` window rule ("Apply initially", `rules.rs`) asks `KWin` to open the window there next time, and the script is
-//! removed. Size and the maximized state `RustView` restores itself (winit does both on Wayland). The same script ties `RustView`'s
-//! dialogs to the window they were opened from (centered on it, brought to the front when it is activated), which winit cannot
-//! ask for on Wayland. Off on X11 and without `KWin`. The family's recipe (`RustSearch` `src/kwin/`), verified on Plasma 6.8 Wayland.
+//! every place of the main window (it greets `RustView` first, so a script `KWin` loaded but never ran is noticed); the place
+//! is saved with the window state (`WindowState::wayland_x/_y`); at quit a `KWin` window rule ("Apply initially", `rules.rs`)
+//! asks `KWin` to open the window there next time, and the script is removed. Size and the maximized state `RustView` restores
+//! itself (winit does both on Wayland). The same script ties `RustView`'s dialogs to the window they were opened from (centered
+//! on it, brought to the front when it is activated), which winit cannot ask for on Wayland. Off on X11 and without `KWin`. The
+//! family's recipe (`RustSearch` `src/kwin/`), verified on Plasma 6.8 Wayland.
 
 pub mod rules;
 
@@ -35,6 +36,10 @@ fn not_dialogs() -> String {
 static REPORTED: Mutex<Option<(i32, i32)>> = Mutex::new(None);
 /// The output (connector name) `KWin` shows the main window on, as the script last reported it.
 static MAIN_OUTPUT: Mutex<Option<String>> = Mutex::new(None);
+/// Set when the script greets `RustView` from inside `KWin` (`Hello`): proof that `KWin` really runs it.
+static ALIVE: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+/// How long to wait for the script's greeting before trying another way to start it.
+const HELLO_WAIT: std::time::Duration = std::time::Duration::from_millis(1500);
 /// The running helper (made on a worker thread at start).
 static HELPER: Mutex<Option<Helper>> = Mutex::new(None);
 
@@ -59,6 +64,14 @@ struct Interface;
 
 #[zbus::interface(name = "io.github.vommie.rustview.Place")]
 impl Interface {
+    #[allow(
+        clippy::unused_self,
+        reason = "zbus calls the methods of an interface on the object it serves"
+    )]
+    fn hello(&self) {
+        ALIVE.store(true, std::sync::atomic::Ordering::SeqCst);
+    }
+
     #[allow(
         clippy::unused_self,
         reason = "zbus calls the methods of an interface on the object it serves"
@@ -206,15 +219,45 @@ impl Helper {
         if id < 0 {
             return Err(zbus::Error::Failure("KWin did not load the script".into()));
         }
-        // Plasma 6 names the script's object /Scripting/Script<id>; older versions /<id>.
-        let run = |path: String| {
-            self.connection
-                .call_method(Some(KWIN), path.as_str(), Some("org.kde.kwin.Script"), "run", &())
-                .map(drop)
-        };
-        run(format!("/Scripting/Script{id}")).or_else(|_| run(format!("/{id}")))?;
-        tracing::info!(id, "[KWin: Place] The place helper runs");
+        // `Scripting.start` runs every loaded script that does not run yet. Not `run` on the script's object first
+        // (`/Scripting/Script<id>`): `KWin` numbers a new script by the count of loaded ones, so after another script (or our
+        // own old copy, just unloaded) went, the id can be one that a running or dying script still holds, and `run` reaches
+        // that one: ours never ran, nothing was reported and the window always opened at its old place (Plasma 6.8).
+        ALIVE.store(false, std::sync::atomic::Ordering::SeqCst);
+        let started = self
+            .connection
+            .call_method(Some(KWIN), "/Scripting", Some(SCRIPTING), "start", &())
+            .map(drop);
+        if started.is_err() || !Self::greeted() {
+            // Plasma 6 names the script's object /Scripting/Script<id>; older versions /<id>.
+            let run = |path: String| {
+                self.connection
+                    .call_method(Some(KWIN), path.as_str(), Some("org.kde.kwin.Script"), "run", &())
+                    .map(drop)
+            };
+            run(format!("/Scripting/Script{id}")).or_else(|_| run(format!("/{id}")))?;
+        }
+        if Self::greeted() {
+            tracing::info!(id, "[KWin: Place] The place helper runs in KWin");
+        } else {
+            tracing::warn!(
+                id,
+                "[KWin: Place] KWin loaded the place helper but does not run it: the window's place is not remembered"
+            );
+        }
         Ok(())
+    }
+
+    /// Waits up to `HELLO_WAIT` for the script's greeting (on this worker thread; the connection serves calls meanwhile).
+    fn greeted() -> bool {
+        let until = std::time::Instant::now() + HELLO_WAIT;
+        while std::time::Instant::now() < until {
+            if ALIVE.load(std::sync::atomic::Ordering::SeqCst) {
+                return true;
+            }
+            std::thread::sleep(std::time::Duration::from_millis(20));
+        }
+        ALIVE.load(std::sync::atomic::Ordering::SeqCst)
     }
 
     fn unload(&self) {

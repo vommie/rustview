@@ -27,6 +27,8 @@ impl MultiviewInstance {
         tile.zoom = Some(ZoomState::new_video(size));
         tracing::debug!(media_id = tile.media_id, ?size, "[Zoom: Video] Zoom ready");
         self.sync_zoom_frames();
+        // The texture follows the placement, which now knows the picture's size.
+        self.size_video_textures();
     }
 
     /// Where the video of tile `index` is drawn and what of it shows (host pixels): in the fullscreen and the tab view a zoomed

@@ -86,6 +86,12 @@ impl VideoSurface {
                 "[VideoSurface: Still] Old window left"
             );
         }
+        let weak = Arc::downgrade(player);
+        self.channel.lock().track_restore = Some(Arc::new(move || {
+            let player = weak.upgrade()?;
+            let track = player.video_track();
+            Some(Box::new(move || player.restore_video_track(&track)) as ReadyAction)
+        }));
         self.row = hosts::attach(host, self.id, &self.channel);
         self.host = Some(host);
         tracing::info!(
@@ -141,6 +147,12 @@ impl VideoSurface {
         }
         state.size = (width, height);
         self.channel.notify_locked(state);
+        tracing::debug!(
+            surface = self.id,
+            width,
+            height,
+            "[VideoSurface: Size] Texture size set"
+        );
     }
 
     /// Shows nothing from now on (UI thread): the player is about to load another file, and what it renders until that file's
