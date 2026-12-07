@@ -31,6 +31,10 @@ The entries before 0.3.82 were reconstructed from the git history (first to last
 - Completing an external program's entry (RustCut, PyCutRv) removes its placeholder hash from the duplicate index and drops video
   preview frames of an earlier file.
 
+### Security
+
+- serde_json 1.0.157 (RUSTSEC-2026-0649, RUSTSEC-2026-0650: unchecked raw values and deep nesting in untrusted JSON).
+
 No migration: the library and the thumbnail store keep their format.
 
 ## [0.6.24] - 2026-12-07
