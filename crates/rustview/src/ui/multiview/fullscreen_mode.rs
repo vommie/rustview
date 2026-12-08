@@ -12,6 +12,7 @@ use crate::system::window_system::{self, WindowSystem};
 use crate::viewer::{force_x11_fullscreen_on_monitor, get_raw_window_xid, is_x11_window_fullscreen};
 use slint::winit_030::WinitWindowAccessor;
 use slint::winit_030::winit::monitor::MonitorHandle;
+use slint::winit_030::winit::platform::wayland::MonitorHandleExtWayland;
 use slint::winit_030::winit::window::{Fullscreen, WindowAttributes};
 use slint::{ComponentHandle, Timer};
 use std::cell::RefCell;
@@ -42,24 +43,60 @@ pub(super) fn make_fullscreen_on<T>(output: Option<MonitorHandle>, make: impl Fn
     made
 }
 
-/// The Wayland output of `monitor` among the outputs `window` knows: by connector name (winit has the compositor's output name), else
-/// by position.
+/// The Wayland output of `monitor` among the outputs `window` knows, see [`outputs_of`].
 pub(super) fn output_of(window: &slint::Window, monitor: &MonitorInfo) -> Option<MonitorHandle> {
+    outputs_of(window, monitor).into_iter().next()
+}
+
+/// Every output `window` knows that can be `monitor`, the most likely first: by connector name (winit has the compositor's output
+/// name), else by position. winit 0.30 keeps the entry of an output that went away in a window's list of outputs (a monitor that
+/// was switched off during a screen lock comes back as a second entry of the same name), and the compositor ignores a fullscreen
+/// on such a dead output: the window then opened at its default size instead. The compositor numbers its outputs in the order they
+/// appeared (`wl_registry` global names only grow), so among equal candidates the newest, the one with the highest id, comes first.
+pub(super) fn outputs_of(window: &slint::Window, monitor: &MonitorInfo) -> Vec<MonitorHandle> {
     window
         .with_winit_window(|w| {
             let outputs: Vec<MonitorHandle> = w.available_monitors().collect();
-            outputs
+            for m in &outputs {
+                tracing::info!(
+                    id = m.native_id(),
+                    name = ?m.name(),
+                    x = m.position().x,
+                    y = m.position().y,
+                    width = m.size().width,
+                    height = m.size().height,
+                    "[Multiview: Open] Output known to the window system"
+                );
+            }
+            let by_name: Vec<MonitorHandle> = outputs
                 .iter()
-                .find(|m| m.name().is_some_and(|n| n.eq_ignore_ascii_case(&monitor.connector)))
-                .or_else(|| {
-                    outputs.iter().find(|m| {
+                .filter(|m| m.name().is_some_and(|n| n.eq_ignore_ascii_case(&monitor.connector)))
+                .cloned()
+                .collect();
+            let mut found = if by_name.is_empty() {
+                outputs
+                    .into_iter()
+                    .filter(|m| {
                         let p = m.position();
                         p.x == monitor.x && p.y == monitor.y
                     })
-                })
-                .cloned()
+                    .collect()
+            } else {
+                by_name
+            };
+            found.sort_by_key(|m| std::cmp::Reverse(m.native_id()));
+            found.dedup_by_key(|m| m.native_id());
+            if found.len() > 1 {
+                tracing::info!(
+                    connector = %monitor.connector,
+                    candidates = found.len(),
+                    chosen_id = found.first().map(MonitorHandleExtWayland::native_id),
+                    "[Multiview: Open] Several outputs match the monitor; the newest is asked first"
+                );
+            }
+            found
         })
-        .flatten()
+        .unwrap_or_default()
 }
 
 /// The name of the output the compositor shows `window` on (the first it entered), `None` before winit knows it.
@@ -100,17 +137,20 @@ pub(super) fn native_handle(window: &slint::Window) -> Option<u64> {
 /// not, because asking a shown window moves and resizes it in view.
 pub(super) fn enter<C: ComponentHandle + 'static>(component: &C, xid: u64, monitor: &MonitorInfo) {
     if xid != 0 || is_fullscreen(component.window(), xid) != Some(true) {
-        request(component.window(), xid, monitor);
+        request(component.window(), xid, monitor, 0);
     }
     confirm(component.as_weak(), xid, monitor.clone(), 1);
 }
 
-fn request(window: &slint::Window, xid: u64, monitor: &MonitorInfo) {
+/// Asks for the fullscreen on `monitor`. On Wayland `candidate` picks among the outputs that can be it ([`outputs_of`]): a request
+/// the compositor did not take is made with the next one, and when none is left without an output, so the window is at least
+/// fullscreen where the compositor puts it.
+fn request(window: &slint::Window, xid: u64, monitor: &MonitorInfo, candidate: usize) {
     if xid != 0 {
         force_x11_fullscreen_on_monitor(xid, monitor.index, monitor.x, monitor.y, monitor.width, monitor.height);
         return;
     }
-    let output = output_of(window, monitor);
+    let output = outputs_of(window, monitor).into_iter().nth(candidate);
     let matched = window.with_winit_window(|w| {
         let matched = output.is_some();
         // Leaving the state first makes the request a real change for the compositor after the window was hidden fullscreen.
@@ -120,6 +160,7 @@ fn request(window: &slint::Window, xid: u64, monitor: &MonitorInfo) {
     });
     tracing::info!(
         monitor = monitor.index,
+        candidate,
         output_matched = matched.unwrap_or(false),
         "[Multiview: Open] Wayland borderless fullscreen requested"
     );
@@ -168,7 +209,7 @@ fn confirm<C: ComponentHandle + 'static>(component: slint::Weak<C>, xid: u64, mo
             attempt,
             "[Multiview: Open] The window manager did not take the fullscreen state; asking again"
         );
-        request(window, xid, &monitor);
+        request(window, xid, &monitor, usize::try_from(attempt).unwrap_or(usize::MAX));
         if attempt < CONFIRM_TRIES {
             confirm(component.as_weak(), xid, monitor, attempt + 1);
         }

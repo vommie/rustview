@@ -18,6 +18,10 @@ pub struct DebugSettings {
     pub log_files: bool,
     /// Write libmpv's detailed messages to `mpv.log` next to them.
     pub mpv_log: bool,
+    /// Whether the one-time switch-on of `log_files` of 0.6.27 is done (`settings::migrate`). A file of an older version
+    /// lacks it (`false`); new settings start with it done.
+    #[serde(default)]
+    pub log_files_default_applied: bool,
 }
 
 impl DebugSettings {
@@ -36,6 +40,7 @@ impl Default for DebugSettings {
             log_level: DEFAULT_LOG_LEVEL.to_owned(),
             log_files: DEFAULT_LOG_FILES,
             mpv_log: DEFAULT_MPV_LOG,
+            log_files_default_applied: true,
         }
     }
 }
@@ -115,7 +120,11 @@ mod tests {
         let debug: DebugSettings = serde_json::from_str(r#"{"obfuscate_logs": false}"#).unwrap();
         assert!(!debug.obfuscate_logs);
         assert_eq!(debug.log_level, "info");
-        assert!(!debug.log_files && !debug.mpv_log);
+        assert!(debug.log_files && !debug.mpv_log);
+        assert!(
+            !debug.log_files_default_applied,
+            "an older file still needs the switch-on of 0.6.27"
+        );
         let page: DebugPageState = serde_json::from_str("{}").unwrap();
         assert_eq!(page.open_cards, ["dependencies", "health"]);
         let window: LogWindowState = serde_json::from_str(r#"{"width": 700}"#).unwrap();

@@ -75,6 +75,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     // 3. Standard GUI Startup with structured logging output: the terminal, the lines in memory (log window, report) and the
     // log files while they are switched on. The level of the settings is applied once they are loaded.
     rustview_core::logging::init_app(rustview_core::logging::LogLevel::default())?;
+    // A crash is written into the log (with its backtrace) before the process ends.
+    rustview_core::logging::install_panic_hook();
 
     tracing::info!("Launching RustView with Full Tracing & Persistent State...");
     startup_clock::mark("Main");
@@ -483,9 +485,12 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     }
     let saved = settings_at_quit.get().window;
     rustview::system::kwin::finish(saved.wayland_x.zip(saved.wayland_y));
+    match &result {
+        Ok(()) => tracing::info!("[RustView: Shutdown] Event loop finished. Application exiting cleanly."),
+        Err(error) => tracing::error!(%error, "[RustView: Shutdown] The event loop failed"),
+    }
+    rustview_core::logging::finish();
     result?;
-
-    tracing::info!("[RustView: Shutdown] Event loop finished. Application exiting cleanly.");
     Ok(())
 }
 

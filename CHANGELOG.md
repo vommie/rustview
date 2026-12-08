@@ -9,6 +9,28 @@ The entries before 0.3.82 were reconstructed from the git history (first to last
 
 ## [Unreleased]
 
+## [0.6.27] - 2026-12-08
+
+### Fixed
+
+- RustView crashed whenever the Tab-Grid was opened while a tab was open (broken since 0.6.18).
+- Native Wayland: after a monitor was switched off and on again (for example during a screen lock), the Multiview fullscreen
+  opened as a small frameless 800x600 window instead of the fullscreen. The window system keeps the switched-off monitor as a
+  second entry of the same name, and RustView asked for the fullscreen on that dead entry. It now asks for the newest one,
+  tries the others if that is not taken, and lets the compositor choose as the last resort.
+
+### Changed
+
+- Log files (`rustview.log` and `rustview-private.log` in `~/.local/state/rustview/`) are written by default. **Migration:**
+  settings of older versions that had them off are switched on once at the first start of this version (the settings file is
+  copied to `settings.before-0.6.27.bak` first); Settings > Debug > Write log files switches them off again, and that choice
+  stays.
+- A crash is written into the log with the thread, the place in the code, the message and a backtrace, and the log files
+  get every line before the process ends (before, a crash only went to the terminal, and the last lines could be lost at
+  exit).
+- The Multiview fullscreen logs every monitor the window system knows when it opens (name, id, position, size), so a
+  fullscreen on the wrong monitor can be traced from the log.
+
 ## [0.6.26] - 2026-12-07
 
 ### Fixed

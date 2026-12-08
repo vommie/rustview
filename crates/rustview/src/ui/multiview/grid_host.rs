@@ -46,9 +46,15 @@ impl GridHost {
             guard.set_host(&surface);
             guard.view()
         };
+        // One borrow for both: temporaries of a struct expression live until its end, so two `borrow_mut()` calls in the
+        // literal would overlap and panic.
+        let mut images = self.images.borrow_mut();
+        let tile_images = views::tile_images(&view, &mut images);
+        let tiles = views::tile_views(&view, &mut images);
+        drop(images);
         GridItemView {
-            images: views::tile_images(&view, &mut self.images.borrow_mut()),
-            tiles: views::tile_views(&view, &mut self.images.borrow_mut()),
+            images: tile_images,
+            tiles,
             gutters: views::gutter_views(&view),
             screen: views::screen_view(&view),
         }

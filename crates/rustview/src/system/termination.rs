@@ -91,6 +91,9 @@ pub fn signal_name(signum: c_int) -> &'static str {
 
 /// Ends the process immediately: no destructors, no `atexit` handlers, no waiting for threads.
 pub fn exit_now(code: i32) -> ! {
+    tracing::warn!(code, "[Shutdown: Exit] Ending the process now");
+    // The last lines (why it ends here) must reach the log files; every caller runs on a normal thread.
+    rustview_core::logging::finish();
     signal_hook::low_level::exit(code)
 }
 

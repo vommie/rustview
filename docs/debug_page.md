@@ -16,7 +16,7 @@ Maintainer decisions: 2026-10-25.
 | Dependencies | Videos (libmpv, FFmpeg + versions), copying pictures (xclip / wl-clipboard), monitor detection (kscreen-doctor, xrandr), file dialogs and Open With (desktop portal, gio, xdg-open), the file manager, X11 features (SHAPE, XFixes, a compositor), and a collapsed group **Developer** (samply, `perf_event_paranoid`). No build tools (`scripts/check-deps.sh` has them). |
 | Health | Library database (size, media, folders, tags), folder tree consistency, thumbnails, the settings file, free space, the drive of the root folder, window system and graphics, the RAM budget as a short status with a jump to Performance & Cache (its warning stays only there). Not: monitors (Multiview page), trash (would wake the media drive). |
 | Hint when a feature fails | **No**: missing programs are reported on the Debug page only, never in the status line. |
-| Log storage | The last lines in memory, log files only when switched on (off by default). User addition: **two logs**, a private one with names hidden (to share) and a real one without (for oneself). |
+| Log storage | The last lines in memory and the log files, on by default since 0.6.27 (user request 2026-12-08: a crash must leave a log; 0.4.15 to 0.6.26 had them off by default). User addition: **two logs**, a private one with names hidden (to share) and a real one without (for oneself). |
 | Log view | A **window of its own** that follows the log live (not on the Debug page: the settings window locks the main window). |
 | Log level | Chosen on the page, applied after Save without a restart, stored; `RUST_LOG` wins when it is set and the page says so. |
 | mpv messages | mpv's warnings and errors go into RustView's log; a switch writes mpv's detailed log to `mpv.log`. |
@@ -27,7 +27,7 @@ Maintainer decisions: 2026-10-25.
 Nothing of this page touches a drive on its own. The checks (looking up programs in `PATH`, the size of the database file,
 the settings file, free space) run on a worker thread when the check button is clicked; numbers of media, folders, tags and
 thumbnails come from the database; the drive of the root folder is judged from the mount table (`/proc/self/mountinfo`),
-never by touching the folder. The log is kept in memory; files are written only while the user has switched them on.
+never by touching the folder. The log is kept in memory and written to the log files in the state folder (not a media drive) while they are on.
 
 ## Logging (`rustview_core::logging`)
 - **Two renderings of every line.** `LogObscurer`'s helpers (`path`, `folder`, `media`, `filename`, `target`, `tag`, `query`)
@@ -37,9 +37,13 @@ never by touching the folder. The log is kept in memory; files are written only 
   follows the setting `debug.obfuscate_logs` as before.
 - **In memory:** a ring of the last 5,000 lines with both renderings, a level and a sequence number (`LogRing`). The log
   window and the report read it; the window polls the sequence number while it is visible.
-- **Files (switch `debug.log_files`, off):** in `$XDG_STATE_HOME/rustview/` (`~/.local/state/rustview/`): `rustview.log` (real)
+- **Files (switch `debug.log_files`, on by default since 0.6.27; settings of older versions are switched on once by
+  `settings::migrate`, marked by `debug.log_files_default_applied`, with a copy `settings.before-<version>.bak` first):** in `$XDG_STATE_HOME/rustview/` (`~/.local/state/rustview/`): `rustview.log` (real)
   and `rustview-private.log` (names hidden), a new pair per start, the last 5 kept (`file-rotate`, written through
-  `tracing-appender`'s non-blocking writer). Switched on during a session, the files start with the lines already in memory.
+  `tracing-appender`'s non-blocking writer). Switched on during a session, the files start with the lines already in memory. Before the process ends
+  (`logging::finish`: the end of `main`, `termination::exit_now`) the queued lines are written. **A panic** of any thread is
+  logged with thread, place, message and backtrace (`logging::install_panic_hook`, `[Crash] RustView panicked`), and the files
+  are drained before the release build aborts.
 - **Level (`debug.log_level`, default `info`):** one reloadable filter for the terminal, the memory and the files. `RUST_LOG`
   replaces it when set.
 - **mpv:** every player asks libmpv for its messages (`warn`, or `v` while `debug.mpv_log` is on). Warnings and errors become

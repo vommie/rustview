@@ -364,8 +364,9 @@ pub const DEFAULT_OBFUSCATE_LOGS: bool = true;
 /// The log level of Settings > Debug (`rustview_core::logging::LogLevel`, stored by name).
 pub const DEFAULT_LOG_LEVEL: &str = "info";
 
-/// Log files are written only when the user switches them on.
-pub const DEFAULT_LOG_FILES: bool = false;
+/// Log files are written from the start (since 0.6.27; before, only when the user switched them on), so a crash can be
+/// traced afterwards.
+pub const DEFAULT_LOG_FILES: bool = true;
 
 /// libmpv's detailed log (`mpv.log`) only when the user switches it on.
 pub const DEFAULT_MPV_LOG: bool = false;

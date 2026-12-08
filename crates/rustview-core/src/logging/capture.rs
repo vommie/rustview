@@ -65,6 +65,17 @@ impl LogSinks {
         self.files.write().take();
     }
 
+    /// Writes what is queued for the files and closes them (`mpv.log` too), waiting at most `wait` for the lock: before the
+    /// process ends, which never drops the static sinks and so would lose the last queued lines.
+    pub fn drain_files(&self, wait: std::time::Duration) {
+        if let Some(mut files) = self.files.try_write_for(wait) {
+            files.take();
+        }
+        if let Some(mut mpv) = self.mpv.try_write_for(wait) {
+            mpv.take();
+        }
+    }
+
     pub fn files_running(&self) -> bool {
         self.files.read().is_some()
     }

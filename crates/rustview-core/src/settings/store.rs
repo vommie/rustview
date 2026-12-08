@@ -80,6 +80,12 @@ impl SettingsStore {
                 Ok(content) => match serde_json::from_str::<AppSettings>(&content) {
                     Ok(mut settings) => {
                         Self::validate_and_sanitize(&mut settings);
+                        if super::migrate::apply(&mut settings) {
+                            super::migrate::back_up(&self.file_path, env!("CARGO_PKG_VERSION"));
+                            if let Err(e) = self.save(&settings) {
+                                tracing::warn!(error = %e, "[SettingsStore] The migrated settings could not be saved");
+                            }
+                        }
                         return settings;
                     }
                     Err(e) => {

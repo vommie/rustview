@@ -5,6 +5,7 @@
 mod capture;
 mod files;
 mod level;
+mod panic_hook;
 mod ring;
 
 pub use capture::{CaptureLayer, LogSinks};
@@ -108,6 +109,17 @@ pub fn set_level(level: LogLevel) -> bool {
         tracing::info!(level = level.as_str(), "[Logging] Log level changed");
     }
     true
+}
+
+pub use panic_hook::install_panic_hook;
+
+/// How long the end of the process waits for a logging thread to release the files.
+const DRAIN_WAIT: std::time::Duration = std::time::Duration::from_secs(1);
+
+/// Writes every queued line into the log files and closes them: the last call before the process ends (the files are not
+/// dropped by themselves at exit). Later lines still reach the terminal and the lines in memory.
+pub fn finish() {
+    SINKS.drain_files(DRAIN_WAIT);
 }
 
 /// Switches the two log files in `dir` on or off (`None` = off).

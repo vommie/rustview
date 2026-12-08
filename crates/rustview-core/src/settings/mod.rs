@@ -2,6 +2,7 @@ pub mod catalog;
 pub mod diff;
 pub mod finder;
 pub mod memory_budget;
+pub mod migrate;
 pub mod obscurer;
 pub mod registry;
 pub mod schema;
