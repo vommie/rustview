@@ -207,6 +207,8 @@ function adopt(w) {
     if (PLACE) {
         restoreToPlace(w);
     }
+    // Where the window really opened (the rule's place, which may be newer than the saved one after a killed run).
+    onGeometry(w);
 }
 
 workspace.windowAdded.connect(adopt);

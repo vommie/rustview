@@ -1,8 +1,9 @@
 //! The main window's place on native Wayland under `KWin`. Wayland lets no program read or set where its window is (on X11
 //! `RustView` does both itself). `KWin` can: at start `RustView` loads a small `KWin` script (`place.js`) over D-Bus that reports
 //! every place of the main window (it greets `RustView` first, so a script `KWin` loaded but never ran is noticed); the place
-//! is saved with the window state (`WindowState::wayland_x/_y`); at quit a `KWin` window rule ("Apply initially", `rules.rs`)
-//! asks `KWin` to open the window there next time, and the script is removed. Size and the maximized state `RustView` restores
+//! is saved with the window state (`WindowState::wayland_x/_y`); every move and the quit write a `KWin` window rule ("Apply
+//! initially", `rules.rs`) that asks `KWin` to open the window there next time (so a killed `RustView` also opens where its
+//! window was), and at quit the script is removed. Size and the maximized state `RustView` restores
 //! itself (winit does both on Wayland). The same script ties `RustView`'s dialogs to the window they were opened from (centered
 //! on it, brought to the front when it is activated), which winit cannot ask for on Wayland. Off on X11 and without `KWin`. The
 //! family's recipe (`RustSearch` `src/kwin/`), verified on Plasma 6.8 Wayland.
@@ -42,6 +43,10 @@ static ALIVE: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new
 const HELLO_WAIT: std::time::Duration = std::time::Duration::from_millis(1500);
 /// The running helper (made on a worker thread at start).
 static HELPER: Mutex<Option<Helper>> = Mutex::new(None);
+/// `KWin`'s unique bus name: only its calls count (another program on the session bus could call the helper too).
+static KWIN_OWNER: Mutex<Option<String>> = Mutex::new(None);
+/// Asks the rule writer (a thread of its own, started with the helper) to write the rule for the last reported place.
+static WRITE_RULE: Mutex<Option<std::sync::mpsc::Sender<()>>> = Mutex::new(None);
 
 /// Whether `KWin` ties `RustView`'s dialogs to their parents (native Wayland with the helper running): a click on a locked parent
 /// then brings the dialog to the front there, as on X11.
@@ -60,26 +65,27 @@ pub fn main_output() -> Option<String> {
     MAIN_OUTPUT.lock().ok().and_then(|o| o.clone())
 }
 
+/// Whether a call came from `KWin` itself.
+fn sent_by_kwin(header: &zbus::message::Header<'_>) -> bool {
+    let kwin = KWIN_OWNER.lock().ok().and_then(|k| k.clone());
+    matches!((header.sender(), kwin), (Some(s), Some(k)) if s.as_str() == k)
+}
+
 struct Interface;
 
+#[allow(
+    clippy::needless_pass_by_value,
+    reason = "zbus's interface macro hands the header over by value"
+)]
 #[zbus::interface(name = "io.github.vommie.rustview.Place")]
 impl Interface {
     #[allow(
         clippy::unused_self,
         reason = "zbus calls the methods of an interface on the object it serves"
     )]
-    fn hello(&self) {
-        ALIVE.store(true, std::sync::atomic::Ordering::SeqCst);
-    }
-
-    #[allow(
-        clippy::unused_self,
-        reason = "zbus calls the methods of an interface on the object it serves"
-    )]
-    fn moved(&self, x: i32, y: i32) {
-        tracing::debug!(x, y, "[KWin: Place] The main window was moved");
-        if let Ok(mut p) = REPORTED.lock() {
-            *p = Some((x, y));
+    fn hello(&self, #[zbus(header)] header: zbus::message::Header<'_>) {
+        if sent_by_kwin(&header) {
+            ALIVE.store(true, std::sync::atomic::Ordering::SeqCst);
         }
     }
 
@@ -87,7 +93,28 @@ impl Interface {
         clippy::unused_self,
         reason = "zbus calls the methods of an interface on the object it serves"
     )]
-    fn output(&self, name: String) {
+    fn moved(&self, #[zbus(header)] header: zbus::message::Header<'_>, x: i32, y: i32) {
+        if !sent_by_kwin(&header) {
+            return;
+        }
+        tracing::debug!(x, y, "[KWin: Place] The main window was moved");
+        if let Ok(mut p) = REPORTED.lock() {
+            *p = Some((x, y));
+        }
+        // The rule is written at once, outside this handler (its `reconfigure` call needs this connection).
+        if let Some(tx) = WRITE_RULE.lock().ok().and_then(|t| t.clone()) {
+            let _ = tx.send(());
+        }
+    }
+
+    #[allow(
+        clippy::unused_self,
+        reason = "zbus calls the methods of an interface on the object it serves"
+    )]
+    fn output(&self, #[zbus(header)] header: zbus::message::Header<'_>, name: String) {
+        if !sent_by_kwin(&header) {
+            return;
+        }
         tracing::debug!(output = %name, "[KWin: Place] The main window is on this output");
         if let Ok(mut o) = MAIN_OUTPUT.lock() {
             *o = Some(name);
@@ -103,13 +130,11 @@ struct Helper {
     kwin_config: PathBuf,
 }
 
-/// Whether `KWin` runs on this (native Wayland) session's bus.
-fn kwin_present(c: &Connection) -> bool {
-    let owner = || -> zbus::Result<bool> {
-        let name = zbus::names::BusName::try_from(KWIN)?;
-        Ok(zbus::blocking::fdo::DBusProxy::new(c)?.name_has_owner(name)?)
-    };
-    owner().unwrap_or(false)
+/// `KWin`'s unique name on this (native Wayland) session's bus, `None` when `KWin` does not run there.
+fn kwin_owner(c: &Connection) -> Option<String> {
+    let name = zbus::names::BusName::try_from(KWIN).ok()?;
+    let owner = zbus::blocking::fdo::DBusProxy::new(c).ok()?.get_name_owner(name).ok()?;
+    Some(owner.to_string())
 }
 
 /// `KWin`'s config folder: `XDG_CONFIG_HOME` (or `HOME/.config`) of the `KWin` process, read from its environment, so the rule
@@ -158,8 +183,14 @@ fn config_dir_from_environ(
 fn executable_name() -> String {
     std::env::current_exe()
         .ok()
-        .and_then(|p| p.file_name().map(|n| n.to_string_lossy().into_owned()))
+        .and_then(|p| p.file_name().map(|n| plain_executable_name(&n.to_string_lossy())))
         .unwrap_or_else(|| "rustview".to_owned())
+}
+
+/// Linux adds " (deleted)" to the name of a running executable whose file was replaced (an update while `RustView` runs);
+/// `KWin` names the window after the real file.
+fn plain_executable_name(name: &str) -> String {
+    name.strip_suffix(" (deleted)").unwrap_or(name).to_owned()
 }
 
 /// The script with this instance's D-Bus name, process id and the window's saved place filled in.
@@ -180,8 +211,11 @@ impl Helper {
         let pid = std::process::id();
         let service = format!("io.github.vommie.rustview.place_p{pid}");
         let probe = Connection::session()?;
-        if !kwin_present(&probe) {
+        let Some(owner) = kwin_owner(&probe) else {
             return Ok(None);
+        };
+        if let Ok(mut k) = KWIN_OWNER.lock() {
+            *k = Some(owner);
         }
         let kwin_config = kwin_config_dir(&probe);
         drop(probe);
@@ -310,6 +344,7 @@ pub fn start(wayland: bool, runtime: PathBuf, place: Option<(i32, i32)>) {
                     if let Ok(mut slot) = HELPER.lock() {
                         *slot = Some(h);
                     }
+                    start_rule_writer();
                 }
                 Ok(None) => tracing::info!("[KWin: Place] No KWin: the window's place is left to the compositor"),
                 Err(e) => tracing::warn!(error = %e, "[KWin: Place] The place helper could not start"),
@@ -319,9 +354,40 @@ pub fn start(wayland: bool, runtime: PathBuf, place: Option<(i32, i32)>) {
     }
 }
 
+/// Starts the thread that writes the rule after each reported move (one write for the moves that came meanwhile).
+fn start_rule_writer() {
+    let (tx, rx) = std::sync::mpsc::channel::<()>();
+    let spawned = std::thread::Builder::new().name("kwin-rule".into()).spawn(move || {
+        while rx.recv().is_ok() {
+            while rx.try_recv().is_ok() {}
+            let place = reported();
+            if place.is_none() {
+                continue;
+            }
+            let helper = HELPER.lock();
+            if let Ok(h) = helper.as_deref()
+                && let Some(h) = h.as_ref()
+            {
+                h.write_rule(place);
+            }
+        }
+    });
+    match spawned {
+        Ok(_) => {
+            if let Ok(mut t) = WRITE_RULE.lock() {
+                *t = Some(tx);
+            }
+        }
+        Err(e) => tracing::warn!(error = %e, "[KWin: Place] The window rule is written only at quit"),
+    }
+}
+
 /// At quit: the rule for the window's last place (`None`: no place known, the rule goes), then the script goes. Does
 /// nothing when the helper never ran (X11, no `KWin`). Called once; later calls find no helper.
 pub fn finish(place: Option<(i32, i32)>) {
+    if let Ok(mut t) = WRITE_RULE.lock() {
+        *t = None;
+    }
     let helper = HELPER.lock().ok().and_then(|mut h| h.take());
     if let Some(h) = helper {
         h.write_rule(place);
@@ -342,6 +408,12 @@ mod tests {
         assert!(s.contains("const SERVICE = \"io.github.vommie.rustview.place_p42\";"));
         assert!(s.contains("const TITLE = \"RustView\";"));
         assert!(s.contains("const NOT_DIALOGS = [\"RustView - Fullscreen (Multiview)\", \"RustView - Log\"];"));
+    }
+
+    #[test]
+    fn a_replaced_executable_keeps_its_name() {
+        assert_eq!(plain_executable_name("rustview (deleted)"), "rustview");
+        assert_eq!(plain_executable_name("rustview"), "rustview");
     }
 
     #[test]

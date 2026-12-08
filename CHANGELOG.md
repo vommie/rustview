@@ -9,6 +9,15 @@ The entries before 0.3.82 were reconstructed from the git history (first to last
 
 ## [Unreleased]
 
+### Fixed
+
+- Native Wayland: the main window's place is written into its KWin window rule on every move, not only at quit, so RustView
+  also opens where its window was after it was killed or the session ended without a clean quit.
+- Native Wayland: after a killed run the window restored from maximized to the place it really opened at, not to an older
+  saved one.
+- Native Wayland: the place helper takes calls only from KWin itself, and the window rule still matches after RustView was
+  updated while it ran.
+
 ## [0.6.27] - 2026-12-08
 
 ### Fixed
