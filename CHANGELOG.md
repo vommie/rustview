@@ -9,6 +9,8 @@ The entries before 0.3.82 were reconstructed from the git history (first to last
 
 ## [Unreleased]
 
+## [0.6.28] - 2026-12-08
+
 ### Fixed
 
 - Native Wayland: the main window's place is written into its KWin window rule on every move, not only at quit, so RustView
@@ -1350,7 +1352,8 @@ First usable version: the application skeleton grew into a working media browser
 ### Added
 - Initial commit of the project.
 
-[Unreleased]: https://github.com/vommie/rustview/compare/v0.6.25...HEAD
+[Unreleased]: https://github.com/vommie/rustview/compare/v0.6.28...HEAD
+[0.6.28]: https://github.com/vommie/rustview/compare/v0.6.25...v0.6.28
 [0.6.25]: https://github.com/vommie/rustview/compare/v0.6.23...v0.6.25
 [0.6.23]: https://github.com/vommie/rustview/compare/v0.6.21...v0.6.23
 [0.6.21]: https://github.com/vommie/rustview/compare/v0.6.19...v0.6.21
