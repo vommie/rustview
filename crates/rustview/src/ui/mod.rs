@@ -44,6 +44,7 @@ pub mod thumbnail_badges;
 pub mod thumbnail_regeneration;
 pub mod tooltip;
 pub mod type_ahead;
+pub mod viewer_paging;
 pub mod virtual_folder_wording;
 
 pub use bridge::{RenameActionParams, UiBridge};

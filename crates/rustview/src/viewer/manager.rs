@@ -13,6 +13,9 @@ use std::sync::atomic::{AtomicBool, AtomicU64};
 mod close;
 mod merge;
 mod open;
+mod paging;
+
+pub use paging::Paged;
 mod ordering;
 mod playback;
 mod query;

@@ -63,13 +63,26 @@ pub fn show_labels(window: &MainWindow) {
 /// Runs the action `trigger` stands for in the view the main window shows; `false` when it has none (the key goes on).
 pub fn dispatch(window: &MainWindow, trigger: &Trigger<'_>, typing: bool) -> bool {
     let mode = window.get_active_view_mode();
+    // A viewer tab pages through its list (`ui::viewer_paging`); a tab of the library has no such keys.
+    let pages = mode == TAB_VIEW && crate::ui::viewer_paging::pages(window.get_viewer_tab_id());
     let areas: &[Area] = match mode {
-        // The video player keys come first while the tab holds a video (they share keys with nothing of the tab), the keys of
-        // the mpv script ab_repeat.lua while it runs in the selected video's player.
+        // The video player keys come first while the tab holds a video (they share keys with nothing of the tab but the
+        // paging of a viewer tab), the keys of the mpv script ab_repeat.lua while it runs in the selected video's player.
         TAB_VIEW if crate::ui::multiview::tab_host::shown_ab_repeat_active() => {
-            &[Area::General, Area::AbRepeat, Area::Player, Area::Tab]
+            if pages {
+                &[Area::General, Area::AbRepeat, Area::Player, Area::Viewer, Area::Tab]
+            } else {
+                &[Area::General, Area::AbRepeat, Area::Player, Area::Tab]
+            }
         }
-        TAB_VIEW if crate::ui::multiview::tab_host::shown_has_video() => &[Area::General, Area::Player, Area::Tab],
+        TAB_VIEW if crate::ui::multiview::tab_host::shown_has_video() => {
+            if pages {
+                &[Area::General, Area::Player, Area::Viewer, Area::Tab]
+            } else {
+                &[Area::General, Area::Player, Area::Tab]
+            }
+        }
+        TAB_VIEW if pages => &[Area::General, Area::Viewer, Area::Tab],
         TAB_VIEW => &[Area::General, Area::Tab],
         TAB_GRID => &[Area::General, Area::Grid, Area::Browse],
         _ => &[Area::General, Area::Browse],
@@ -160,6 +173,10 @@ fn run(window: &MainWindow, action: Action, trigger: &Trigger<'_>) -> bool {
         Action::TabRedo => return window.invoke_edit_key(5),
         Action::TabFullscreen => window.invoke_open_tab_fullscreen(window.get_viewer_tab_id()),
         Action::TabClose => window.invoke_viewer_close_tab(),
+        Action::ViewerPrevious => return crate::ui::viewer_paging::page(crate::ui::viewer_paging::Step::Back),
+        Action::ViewerNext => return crate::ui::viewer_paging::page(crate::ui::viewer_paging::Step::Forward),
+        Action::ViewerFirst => return crate::ui::viewer_paging::page(crate::ui::viewer_paging::Step::First),
+        Action::ViewerLast => return crate::ui::viewer_paging::page(crate::ui::viewer_paging::Step::Last),
         // Esc and type-ahead find are handled by the window itself; the fullscreen and the video player have their own keys.
         _ => return false,
     }

@@ -1,6 +1,6 @@
 # RustView as the system image viewer (concept)
 
-Status: **M1 implemented (0.6.30), M2 implemented (0.6.31), M3-M6 open.** Both rounds of the user's decisions (2026-12-09) are worked in; no
+Status: **M1 implemented (0.6.30), M2 implemented (0.6.31), M3 implemented (0.6.32), M4-M6 open.** Both rounds of the user's decisions (2026-12-09) are worked in; no
 open questions remain. Each further milestone starts after the user's go-ahead.
 
 **M1 as built** (`system/single_instance/`, `system/activation/`, `system/kwin/activate.rs`, `viewer/x11/active_window.rs`,
@@ -23,6 +23,19 @@ dialog, the inspector, the refresh, Save As). A copy saved with Save As joins th
 format the library takes, without taking over anything; otherwise it is a loose medium too. The rating keys show the
 Multiview hint with the marker in the error color instead of a separate pulse (the two were drawn over each other). Case F
 (missing or unreadable) stays a status-line message; case G comes with the Viewer switch of M5.
+
+**M3 as built** (core `query/paging_list/` with `read.rs` and `taken.rs`, crates `alphanumeric-sort` for the natural name
+order and `kamadak-exif` for the date taken; app `ui/viewer_paging/`, `viewer/manager/paging.rs`, the "Viewer Tab" keymap area,
+`ui/image_tab_panel_toolbar.slint`): instead of a third `OriginKind`, a viewer tab is a tab of origin `Tab` with a paging list
+kept beside it (`ui::viewer_paging`, keyed by tab id): every rule of a tab (isolated, no follow, the main window locked in its
+fullscreen) stays as it is, and a page step replaces the tab's one tile through the same `plan_follow`/`apply_follow` path the
+Browse fullscreen uses (a video's player is reused). The tab is named after the file it shows. Lists come from the library's
+records for a folder of the library (also for a file of a format switched off there, which is added to them) and from one
+`read_dir` otherwise (names only, formats that need a header check such as `.ts` left out); sizes and times are read only for
+those orders, EXIF dates only for "Date Taken". Measured with the debug build on a folder of 10,000 files: list read and
+sorted in 8 ms, sorted by date modified in 14 ms, by date taken in 298 ms (warm cache), a page step from the key to the new
+tile below 1.5 ms. Not yet: paging in the fullscreen of a viewer tab, moving on after deleting the shown file (the tab closes
+as before), remembering the order across starts.
 
 ## Goal
 

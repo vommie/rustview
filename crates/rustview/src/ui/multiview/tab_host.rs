@@ -263,9 +263,14 @@ pub fn show_selection_hint() {
 /// A panel of the main window (Tag & Rate, tag history) was used on a file outside the library: the hint says why, over the
 /// tab view.
 pub fn show_not_in_library_hint() {
+    show_hint(HintKind::NotInLibrary);
+}
+
+/// Shows `kind` over the shown tab (a key that did nothing, `ui::viewer_paging`'s paging).
+pub fn show_hint(kind: HintKind) {
     if let Some(instance) = current_instance() {
         let host = instance.lock().hint_host();
-        super::commands::refused(host, HintKind::NotInLibrary);
+        super::commands::refused(host, kind);
     }
 }
 

@@ -11,6 +11,8 @@ pub enum Area {
     Grid,
     /// A Multiview shown in a tab; acts on the selected medium.
     Tab,
+    /// A viewer tab (a file opened from outside): paging through its folder or the files opened together.
+    Viewer,
     /// The Multiview fullscreen window; acts on the selected medium.
     Fullscreen,
     /// The selected video in a tab or the fullscreen (mpv takes no keys; `RustView` drives the player).
@@ -20,11 +22,12 @@ pub enum Area {
 }
 
 impl Area {
-    pub const ALL: [Self; 7] = [
+    pub const ALL: [Self; 8] = [
         Self::General,
         Self::Browse,
         Self::Grid,
         Self::Tab,
+        Self::Viewer,
         Self::Fullscreen,
         Self::Player,
         Self::AbRepeat,
@@ -37,6 +40,7 @@ impl Area {
             Self::Browse => "browse",
             Self::Grid => "grid",
             Self::Tab => "tab",
+            Self::Viewer => "viewer",
             Self::Fullscreen => "fullscreen",
             Self::Player => "player",
             Self::AbRepeat => "ab_repeat",
@@ -50,6 +54,7 @@ impl Area {
             Self::Browse => "Browse",
             Self::Grid => "Tab-Grid",
             Self::Tab => "Multiview in a Tab",
+            Self::Viewer => "Viewer Tab",
             Self::Fullscreen => "Multiview in the Fullscreen",
             Self::Player => "Video Player",
             Self::AbRepeat => "MPV ab_repeat.lua",
@@ -63,6 +68,9 @@ impl Area {
             Self::Browse => "In the view with the thumbnails or the table.",
             Self::Grid => "In the tab grid; the arrow keys mark an item, the other keys act on it.",
             Self::Tab => "In a tab; the keys act on the selected medium.",
+            Self::Viewer => {
+                "In a tab of a file opened from outside RustView: paging through its folder (on a video the player keeps its keys)."
+            }
             Self::Fullscreen => "In the fullscreen; the keys act on the selected medium.",
             Self::Player => "On the selected video in a tab or the fullscreen.",
             Self::AbRepeat => {
@@ -77,14 +85,17 @@ impl Area {
             (self, other),
             (
                 Self::General,
-                Self::General | Self::Browse | Self::Grid | Self::Tab | Self::Player | Self::AbRepeat
+                Self::General | Self::Browse | Self::Grid | Self::Tab | Self::Viewer | Self::Player | Self::AbRepeat
             ) | (Self::Browse, Self::General | Self::Browse)
                 | (Self::Grid, Self::General | Self::Grid)
-                | (Self::Tab, Self::General | Self::Tab | Self::Player | Self::AbRepeat)
+                | (
+                    Self::Tab | Self::Viewer,
+                    Self::General | Self::Tab | Self::Viewer | Self::Player | Self::AbRepeat
+                )
                 | (Self::Fullscreen, Self::Fullscreen | Self::Player | Self::AbRepeat)
                 | (
                     Self::Player | Self::AbRepeat,
-                    Self::General | Self::Tab | Self::Fullscreen | Self::Player | Self::AbRepeat
+                    Self::General | Self::Tab | Self::Viewer | Self::Fullscreen | Self::Player | Self::AbRepeat
                 )
         )
     }

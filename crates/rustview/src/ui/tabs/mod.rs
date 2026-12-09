@@ -65,6 +65,7 @@ impl BridgeViewerTabs {
             let ids: Vec<TabId> = tabs.iter().map(|t| t.id).collect();
             let mut st = state.write();
             st.tab_selection.retain_existing(&ids);
+            crate::ui::viewer_paging::retain(&ids);
             st.tab_selection.clone()
         };
         let active_id_opt = tab_manager.active_tab_id();
@@ -134,10 +135,12 @@ impl BridgeViewerTabs {
                 String::new()
             };
             window.set_viewer_resolution(res_str.into());
+            crate::ui::viewer_paging::sync_toolbar(window, Some(active_tab.id));
 
             Self::sync_panels(window, tab_manager, library, state);
         } else {
             window.set_viewer_tab_id(-1);
+            crate::ui::viewer_paging::sync_toolbar(window, None);
             {
                 let mut st = state.write();
                 st.active_tab_media_ids.clear();

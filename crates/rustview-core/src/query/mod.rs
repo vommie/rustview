@@ -3,6 +3,7 @@ pub mod folder_dir;
 pub mod indexed_record;
 pub mod list_layout;
 pub mod media_store;
+pub mod paging_list;
 pub mod sorting;
 
 pub use filters::{MatchMode, MediaTypeFilter, QueryFilter, ScopeMode};

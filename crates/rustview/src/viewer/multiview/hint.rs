@@ -35,6 +35,13 @@ pub enum HintKind {
     AbNoRange,
     /// The load menu or next/previous repeat on a video without saved repeats.
     AbNoSavedRepeats,
+    /// Paging a viewer tab while its list of files is still being read.
+    ListLoading,
+    /// Paging back from the first file of a viewer tab's list, or on from the last one.
+    FirstFile,
+    LastFile,
+    /// Paging skipped files of the list that are gone from the drive.
+    FilesGone,
 }
 
 impl HintKind {
@@ -55,6 +62,10 @@ impl HintKind {
             Self::AbRepeatOff => "The mpv script ab_repeat.lua is not active here",
             Self::AbNoRange => "Set A and B first",
             Self::AbNoSavedRepeats => "No saved repeats for this video",
+            Self::ListLoading => "Reading the folder...",
+            Self::FirstFile => "This is the first file",
+            Self::LastFile => "This is the last file",
+            Self::FilesGone => "Skipped files that are gone",
         }
     }
 
@@ -76,5 +87,6 @@ mod tests {
         assert!(HintKind::VideoNotZoomable.concerns_selection());
         assert_eq!(HintKind::NotInLibrary.text(), "Not in the library");
         assert!(HintKind::NotInLibrary.concerns_selection());
+        assert_eq!(HintKind::LastFile.text(), "This is the last file");
     }
 }

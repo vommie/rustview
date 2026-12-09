@@ -1,7 +1,8 @@
 //! Files and folders handed to `RustView` from outside: this start's command line and every later start that forwarded its files
 //! (`system::single_instance`). A forwarded request brings the main window to the front first (`system::activation`). The paths
 //! are classified on a worker (`rustview_core::library::opened_path`: canonicalized, compared with the root, a new file below
-//! the root indexed at once), then the UI thread opens the media as tabs (the first one in front) and a folder in Browse.
+//! the root indexed at once), then the UI thread opens the media as one viewer tab that pages through the folder of a single
+//! file or through the files opened together (`ui::viewer_paging`), and a folder in Browse.
 //! Files the library does not take (outside the root, no root set, a format switched off for the library, a format `RustView`
 //! does not know) open as loose media (`rustview_core::library::loose`): in a tab like the others, with rating and tags locked
 //! and nothing written to the library; a file of an unknown format shows an error tile saying so. Folders outside the root and
@@ -15,6 +16,7 @@ use crate::ui::multiview::MultiviewHandle;
 use crate::ui::state::{LastActivePanel, UiState};
 use crate::ui::status_bar::StatusBarBridge;
 use crate::ui::tabs::BridgeViewerTabs;
+use crate::ui::viewer_paging;
 use crate::viewer::ViewerTabManager;
 use parking_lot::RwLock;
 use rustview_core::library::Library;
@@ -22,6 +24,7 @@ use rustview_core::library::loose::{self, LooseMedium};
 use rustview_core::library::models::{FolderId, MediaId};
 use rustview_core::library::opened_path::{self, NotInLibrary, OpenedPath};
 use rustview_core::media::FormatPolicy;
+use rustview_core::query::paging_list::{ListEntry, read};
 use rustview_core::settings::{LogObscurer, SettingsManager};
 use rustview_core::thumbnails::ThumbnailManager;
 use slint::ComponentHandle;
@@ -48,9 +51,16 @@ thread_local! {
 
 /// Starts taking requests (UI thread, once the bridge is ready); requests that came before are handled now.
 pub fn install(context: SystemOpenContext) {
+    crate::ui::viewer_paging::bind(&context.window);
     let context = Rc::new(context);
     CONTEXT.with(|slot| *slot.borrow_mut() = Some(context.clone()));
     inbox::install(move |request| handle(&context, request));
+}
+
+/// Runs `f` with the application's parts (UI thread; `None` before `install`).
+pub fn with_context<R>(f: impl FnOnce(&SystemOpenContext) -> R) -> Option<R> {
+    let context = CONTEXT.with(|slot| slot.borrow().clone())?;
+    Some(f(&context))
 }
 
 fn handle(context: &SystemOpenContext, request: Request) {
@@ -131,15 +141,15 @@ fn open_loose(path: &Path, reason: NotInLibrary) -> Opened {
 
 /// Opens what was classified (UI thread): media as tabs, the last folder in Browse, the rest named in the status line.
 fn apply(context: &SystemOpenContext, classified: Vec<(PathBuf, Opened)>) {
-    let mut media: Vec<MediaId> = Vec::new();
+    let mut media: Vec<(MediaId, PathBuf)> = Vec::new();
     let mut folder: Option<(FolderId, PathBuf)> = None;
     let mut library_changed = false;
     let mut problems: Vec<String> = Vec::new();
     for (path, opened) in classified {
         let opened = match opened {
             Opened::Loose(id) => {
-                if !media.contains(&id) {
-                    media.push(id);
+                if !media.iter().any(|(m, _)| *m == id) {
+                    media.push((id, path));
                 }
                 continue;
             }
@@ -149,8 +159,8 @@ fn apply(context: &SystemOpenContext, classified: Vec<(PathBuf, Opened)>) {
         match opened {
             OpenedPath::Medium { media_id, indexed } => {
                 library_changed |= indexed;
-                if !media.contains(&media_id) {
-                    media.push(media_id);
+                if !media.iter().any(|(m, _)| *m == media_id) {
+                    media.push((media_id, path.clone()));
                 }
             }
             OpenedPath::Folder {
@@ -191,17 +201,7 @@ fn apply(context: &SystemOpenContext, classified: Vec<(PathBuf, Opened)>) {
         );
         c.window.invoke_browse_clicked();
     }
-    if !media.is_empty() {
-        BridgeViewerTabs::open_multiple_media_tabs(
-            &media,
-            &c.window,
-            &c.tab_manager,
-            &c.library,
-            &c.settings,
-            &c.state,
-            &c.fullscreen,
-        );
-    }
+    open_viewer_tab(c, &media);
     match problems.as_slice() {
         [] => {}
         [one] => StatusBarBridge::warn(&c.window, format!("Not opened: {one}")),
@@ -209,6 +209,48 @@ fn apply(context: &SystemOpenContext, classified: Vec<(PathBuf, Opened)>) {
             StatusBarBridge::warn(&c.window, format!("Not opened: {first} (and {} more)", rest.len()));
         }
     }
+}
+
+/// Opens the media as one viewer tab (`ui::viewer_paging`): a single file pages through its folder, several files through
+/// themselves. The first one is shown; a file that is open in a tab already focuses that tab (a single file keeps its tab's
+/// list, several files give it theirs).
+fn open_viewer_tab(c: &SystemOpenContext, media: &[(MediaId, PathBuf)]) {
+    let Some((first, first_path)) = media.first() else {
+        return;
+    };
+    let before: Vec<_> = c.tab_manager.list_tabs().iter().map(|t| t.id).collect();
+    BridgeViewerTabs::open_media_tab(
+        *first,
+        &c.window,
+        &c.tab_manager,
+        &c.library,
+        &c.settings,
+        &c.state,
+        &c.fullscreen,
+    );
+    let Some(tab_id) = c.tab_manager.active_tab_id() else {
+        return;
+    };
+    let created = !before.contains(&tab_id);
+    if media.len() == 1 {
+        if created {
+            viewer_paging::attach(c, tab_id, *first, viewer_paging::Source::Folder(first_path.clone()));
+        }
+        return;
+    }
+    let entries: Vec<ListEntry> = media
+        .iter()
+        .filter_map(|(id, path)| {
+            let (record, _) = c.tab_manager.record_and_path(*id).ok()?;
+            Some(read::opened(path.clone(), *id, &record))
+        })
+        .collect();
+    tracing::info!(
+        tab_id,
+        files = entries.len(),
+        "[SystemViewer] The files opened together page in one tab"
+    );
+    viewer_paging::attach(c, tab_id, *first, viewer_paging::Source::Selection(entries));
 }
 
 /// Why a loose medium is not in the library, as the Tag & Rate panel says it.

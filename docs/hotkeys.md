@@ -14,13 +14,16 @@ An action belongs to one area; the same key may mean different things in areas t
 | Browse | the Browse view (Rename also in the tab grid, where it acts on the last used panel) |
 | Tab-Grid | the tab grid: arrow keys move a mark, Enter / Del, Ctrl+W / F11 act on the marked item (since 0.4.8, questionnaire 2026-10-24) |
 | Tab | a Multiview shown in a tab (acts on the selected medium) |
+| Viewer Tab | a tab of a file opened from outside RustView: paging through its folder or the files opened together (Left/Page Up, Right/Page Down, Home, End; since 0.6.32, `docs/system_viewer.md`). Active only while the shown tab has such a list; comes after Video player and MPV ab_repeat.lua, so on a video the arrow keys still jump and Home/End set A and B while the script runs |
 | Fullscreen | the Multiview fullscreen window (acts on the selected medium) |
 | Video player | the selected video in a tab or the fullscreen (comes first while the Multiview holds a video) |
 | MPV ab_repeat.lua | the selected video while its player runs the mpv script ab_repeat.lua (comes before Video player; since 0.5.4, `docs/mpv_ab_repeat.md`) |
 
-Conflicts are checked between areas that can be active at the same time: General with Browse, Tab-Grid, Tab, Video player and
-MPV ab_repeat.lua; Tab and Fullscreen each with Video player and MPV ab_repeat.lua; Video player with MPV ab_repeat.lua. The one allowed overlap: a Video player key may also page in the Fullscreen (paging only
-works for a single image, the player only for a video). Tab and Fullscreen are separate areas (user: they are not quite the
+Conflicts are checked between areas that can be active at the same time: General with Browse, Tab-Grid, Tab, Viewer Tab, Video player
+and MPV ab_repeat.lua; Tab with Viewer Tab; Tab, Viewer Tab and Fullscreen each with Video player and MPV ab_repeat.lua; Video
+player with MPV ab_repeat.lua. The one allowed overlap: a paging key (Fullscreen previous/next, the Viewer Tab keys) may also be
+a Video player or MPV ab_repeat.lua key (the player's areas come first while a video is selected; the fullscreen pages only a
+single image). Tab and Fullscreen are separate areas (user: they are not quite the
 same, e.g. only the fullscreen of a Browse view pages or becomes a tab) with similar defaults.
 
 ## Rules (user decisions)

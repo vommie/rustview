@@ -1,6 +1,6 @@
 import { Theme } from "styles.slint";
 import { IconId } from "icons.slint";
-import { PanelToolbar, ToolbarButton, ToolbarSeparator, ToolbarSpacer } from "panel_toolbar.slint";
+import { PanelToolbar, ToolbarButton, ToolbarSelectButton, ToolbarSeparator, ToolbarSpacer } from "panel_toolbar.slint";
 
 /// Dedicated modular panel toolbar for active Image Viewer tabs.
 export component ImageTabPanelToolbar inherits PanelToolbar {
@@ -9,11 +9,25 @@ export component ImageTabPanelToolbar inherits PanelToolbar {
     // The refresh key of the tab view (Settings > Hotkeys; "" = none), shown in the button's tooltip.
     in property <string> refresh-key: "";
 
+    // A viewer tab (a file opened from outside) pages through its folder or the files opened together (`ui::viewer_paging`).
+    in property <bool> paging: false;
+    // "12 / 48", or "..." while the list is read.
+    in property <string> position: "";
+    // The list is the files opened together (they can be split into tabs of their own).
+    in property <bool> selection: false;
+    in-out property <int> sort-idx: 0;
+    in property <bool> sort-descending: false;
+    in-out property <int> content-idx: 0;
+
     callback refresh-clicked();
+    callback sort-selected(int);
+    callback sort-direction-clicked();
+    callback content-selected(int);
+    callback split-clicked();
 
     toolbar-height: 26px;
 
-    // A tab always shows the media it was opened with; there is no paging (user decision 2026-10-24).
+    // A tab of the library always shows the media it was opened with (user decision 2026-10-24); a viewer tab pages.
     // 2. Info Badges
     Text {
         text: root.filename;
@@ -33,6 +47,61 @@ export component ImageTabPanelToolbar inherits PanelToolbar {
     }
 
     ToolbarSpacer {}
+
+    if root.paging: Text {
+        text: root.position;
+        font-size: 11px;
+        color: Theme.text-muted;
+        vertical-alignment: center;
+    }
+
+    if root.paging: ToolbarSelectButton {
+        current-index <=> root.sort-idx;
+        button-display-mode: 0;
+        popup-display-mode: 2;
+        popup-align-right: true;
+        tooltip: "Sort the files (name, date modified, date taken, size, type)";
+        model: [
+            { id: 0, text: "Name", icon: IconId.viewer-sort-name },
+            { id: 1, text: "Date Modified", icon: IconId.viewer-sort-modified },
+            { id: 2, text: "Date Taken", icon: IconId.viewer-sort-taken },
+            { id: 3, text: "Size", icon: IconId.viewer-sort-size },
+            { id: 4, text: "Type", icon: IconId.viewer-sort-type },
+        ];
+        selected(idx) => {
+            root.sort-selected(idx);
+        }
+    }
+
+    if root.paging: ToolbarButton {
+        icon: root.sort-descending ? IconId.viewer-sort-down : IconId.viewer-sort-up;
+        tooltip: root.sort-descending ? "Descending order (click for ascending)" : "Ascending order (click for descending)";
+        clicked => { root.sort-direction-clicked(); }
+    }
+
+    if root.paging: ToolbarSelectButton {
+        current-index <=> root.content-idx;
+        button-display-mode: 0;
+        popup-display-mode: 2;
+        popup-align-right: true;
+        tooltip: "Page through images and videos, images only or videos only";
+        model: [
+            { id: 0, text: "Images and Videos", icon: IconId.media-all },
+            { id: 1, text: "Images", icon: IconId.media-image },
+            { id: 2, text: "Videos", icon: IconId.media-video },
+        ];
+        selected(idx) => {
+            root.content-selected(idx);
+        }
+    }
+
+    if root.paging && root.selection: ToolbarButton {
+        icon: IconId.viewer-split-tabs;
+        tooltip: "Open each of these files in its own tab";
+        clicked => { root.split-clicked(); }
+    }
+
+    if root.paging: ToolbarSeparator {}
 
     // 3. Refresh Image Action Button (using standardized IconId.refresh)
     ToolbarButton {

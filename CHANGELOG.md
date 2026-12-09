@@ -9,6 +9,26 @@ The entries before 0.3.82 were reconstructed from the git history (first to last
 
 ## [Unreleased]
 
+## [0.6.32] - 2026-12-09
+
+### Added
+
+- A file opened from outside RustView (a double click in the file manager, Open With, the command line) pages through its
+  folder: Left/Page Up and Right/Page Down for the previous and next file, Home and End for the first and last one, and the
+  mouse wheel over a picture. On a video the arrow keys keep jumping in it, Page Up/Down page. The keys are in the new area
+  "Viewer Tab" of Settings > Hotkeys. The tab is named after the file it shows.
+- Several files opened together open as one tab that pages through exactly them; a toolbar button opens each in its own tab.
+- The toolbar of such a tab shows the position ("12 / 48") and sorts the files by name (numbers by value, like the file
+  manager), date modified, date taken (EXIF), size or type, ascending or descending, and pages through images and videos,
+  images only or videos only. The last choice is kept for the next such tab until RustView ends.
+- The list of a folder is read in the background: the opened file shows at once, paging starts when the list is there
+  (10,000 files take a few milliseconds). Files that are gone meanwhile are skipped with a hint; a sticky medium stays, and
+  unsaved edits are asked about first.
+
+### Changed
+
+- Several files opened from outside no longer open one tab each, but one tab that pages through them.
+
 ## [0.6.31] - 2026-12-09
 
 ### Added

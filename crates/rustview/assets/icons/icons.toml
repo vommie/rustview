@@ -78,6 +78,14 @@ virtual_folder_on = { tabler = "sitemap", doc = "Include subfolders (virtual fol
 virtual_folder_off = { tabler = "sitemap-off", doc = "Current folder only" }
 database_clean = { tabler = "database-x", doc = "Remove records from the database" }
 not_in_library = { tabler = "database-off", doc = "A file outside the library (rating and tags need it in the library)" }
+viewer_sort_name = { tabler = "sort-a-z", doc = "Viewer tab toolbar: the files of the folder in name order" }
+viewer_sort_modified = { tabler = "calendar-time", doc = "Viewer tab toolbar: the files in the order they were last changed" }
+viewer_sort_taken = { tabler = "camera", doc = "Viewer tab toolbar: the photos in the order they were taken (EXIF)" }
+viewer_sort_size = { tabler = "ruler-measure", doc = "Viewer tab toolbar: the files by size" }
+viewer_sort_type = { tabler = "category", doc = "Viewer tab toolbar: the files by type" }
+viewer_sort_up = { tabler = "sort-ascending", doc = "Viewer tab toolbar: ascending order (a click turns it round)" }
+viewer_sort_down = { tabler = "sort-descending", doc = "Viewer tab toolbar: descending order (a click turns it round)" }
+viewer_split_tabs = { tabler = "arrows-split", doc = "Viewer tab toolbar: open each of the files opened together in its own tab" }
 app_window = { tabler = "app-window", doc = "External application / window" }
 
 # --- Context menu and dialog actions -----------------------------------------------------------------------------

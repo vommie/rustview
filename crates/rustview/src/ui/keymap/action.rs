@@ -17,7 +17,8 @@ pub const TYPING: u8 = 2;
 pub const REPEAT: u8 = 4;
 /// The keys are labels for the page, not key combinations (type-ahead find: "A-Z").
 pub const LABELS: u8 = 8;
-/// The action pages through media and may share keys with the video player (paging only works for an image).
+/// The action pages through media and may share keys with the video player and the mpv script `ab_repeat.lua`: the player
+/// takes them first while it holds a video (paging in the fullscreen only works for an image).
 pub const BESIDE_PLAYER: u8 = 16;
 
 /// What the keymap knows about an action.
@@ -131,6 +132,11 @@ actions! {
     TabHideCursor: Tab, "tab.hide_cursor", "Primary bar: hide the resting mouse cursor (on or off)", [];
     TabEscape: Tab, "tab.escape", "Cancel the crop, end the selection of tabs", ["Escape"], FIXED;
 
+    ViewerPrevious: Viewer, "viewer.previous", "Previous file", ["LeftArrow", "PageUp"], REPEAT, BESIDE_PLAYER;
+    ViewerNext: Viewer, "viewer.next", "Next file", ["RightArrow", "PageDown"], REPEAT, BESIDE_PLAYER;
+    ViewerFirst: Viewer, "viewer.first", "First file", ["Home"], BESIDE_PLAYER;
+    ViewerLast: Viewer, "viewer.last", "Last file", ["End"], BESIDE_PLAYER;
+
     FullscreenRename: Fullscreen, "fullscreen.rename", "Rename", ["F2"];
     FullscreenDelete: Fullscreen, "fullscreen.delete", "Delete", ["Delete"];
     FullscreenRefresh: Fullscreen, "fullscreen.refresh", "Read the medium again from the drive", ["F5"];
@@ -238,13 +244,13 @@ impl Action {
         self.has(REPEAT)
     }
 
-    /// Whether `self` and `other` may never share a key: different actions in areas that are active together. Paging in
-    /// the fullscreen and the video player may share one (paging only works for an image, the player only for a video).
+    /// Whether `self` and `other` may never share a key: different actions in areas that are active together. Paging and
+    /// the video player may share one (the player's areas come first while a video is selected).
     pub fn excludes(self, other: Self) -> bool {
         if self == other || !self.area().overlaps(other.area()) {
             return false;
         }
-        let beside = |a: Self, b: Self| a.has(BESIDE_PLAYER) && b.area() == Area::Player;
+        let beside = |a: Self, b: Self| a.has(BESIDE_PLAYER) && matches!(b.area(), Area::Player | Area::AbRepeat);
         !(beside(self, other) || beside(other, self))
     }
 

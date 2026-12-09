@@ -4,7 +4,7 @@ members = ["crates/rustview-core", "crates/rustview"]
 default-members = ["crates/rustview-core", "crates/rustview"]
 
 [workspace.package]
-version = "0.6.31"
+version = "0.6.32"
 edition = "2024"
 # The lowest toolchain known to work: the code uses `AtomicUsize::try_update` (1.95). rust-toolchain.toml pins `stable`.
 rust-version = "1.95"
@@ -114,6 +114,10 @@ tiff = "0.11"
 image-webp = "0.2"
 avif-parse = "2"
 img-parts = "0.4"
+# Natural name order of the viewer tab's paging list (numbers by value, like the file manager).
+alphanumeric-sort = "1.5"
+# The date a photo was taken (EXIF DateTimeOriginal), for sorting the paging list of a viewer tab.
+kamadak-exif = "0.6"
 bytes = "1"
 ravif = { version = "0.13", default-features = false, features = ["threading"] }
 atomic-write-file = "0.3"
