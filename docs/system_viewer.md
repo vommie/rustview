@@ -1,18 +1,19 @@
 # RustView as the system image viewer (concept)
 
-Status: **concept, not implemented.** Open decisions are marked **[Q]** and are asked in a questionnaire; this document
-is updated with the answers before any code is written.
+Status: **concept, not implemented.** Round 1 of the user's decisions (2026-12-09) is worked in. Points still open are
+marked **[R2]** and are asked in a second, short questionnaire; this document is updated again before any code is
+written.
 
 ## Goal
 
 A double click on a picture (optionally a video) in Dolphin or any other program opens it at once in a RustView tab,
 wherever the file lives. RustView stays a root-based media manager: only media below the root folder are in the
-library and can be rated and tagged. Files outside the root can be viewed, paged and (where safe) edited, and can be
-moved or copied into the library in one step. RustView can register itself as the default application, per format or
-for all supported formats, and undo that.
+library and can be rated and tagged. Files outside the root can be viewed, paged and edited, and can be moved or copied
+into the library in one step. Folders can be opened in Browse through "Open With". RustView can register itself as the
+default application per format or for all supported images or videos, on the File Formats page.
 
 Non-goals: no second library, no hidden records for outside files, no watching of folders, no KIO or GVfs code of our
-own, no change of the Browse view.
+own, no lock files, no first-run prompt to become the default viewer.
 
 ## What exists today (code facts)
 
@@ -26,80 +27,134 @@ own, no change of the Browse view.
 | Tabs | `ViewerTabManager::open_or_focus_media(media_id)` (`viewer/manager/open.rs:65`) loads the record from LMDB; `MediaTabSession` holds a non-optional `MediaRecord`; `TileSeed.media_id` is required | A tab without a record does not exist; this is the main refactor |
 | Decoding | images by path (`image_decode::load_scaled`), videos by path (`tile::create_video`); the edit identity (`FileIdentity`, probe) by path | The pixels and playback do not need the library |
 | Rating, tags | `apply_rating_to_ids` / `assign_tag` fail with `MediaNotFound` without a record; the Tag & Rate panel already has a grayed state with a reason line (`tab-needs-selection`) | A second reason ("not in the library") fits the existing mechanism |
-| Paging | only a Browse-origin Multiview with one image pages (`instance_actions.rs:304`), over the Browse list (`ui/multiview/navigation.rs`); **a tab never pages** (user decision 2026-10-24) | Paging through the folder of an opened file is a new list source and an exception to that decision **[Q]** |
+| Paging | only a Browse-origin Multiview with one image pages (`instance_actions.rs:304`), over the Browse list (`ui/multiview/navigation.rs`); **a tab never pages** (user decision 2026-10-24) | Paging through the folder of an opened file is a new list source; the user allowed it as an exception for these tabs (2026-12-09) |
 | Root | `general.root_folder`; a scope for the tree and scans, not an enforced limit; folders by path are indexed (`get_folder_by_path`), media by name inside a folder (O(folder)) | Classifying an opened path is cheap: canonicalize, prefix test, folder lookup, name lookup |
+| Hidden folders | dot folders and `.hidden` entries get `is_hidden` (`library/folder_walker.rs`), are scanned and have records; `show_hidden_folders` only changes the display. There is no "excluded folder" feature | A file in a hidden folder below the root is a normal library medium |
 | Records for new files | `cli_api::handlers::set_media` creates a record for any path; `index_edited_copy` + `FolderCreator::register_existing` index a saved copy, also outside the root | On-demand indexing of a single file in the root and "move into library" reuse these |
-| Formats | `FORMAT_SPECS`: 50 formats (28 image, 22 video), each with one MIME type | The `MimeType=` line can be generated and tested from the table |
+| Formats | `FORMAT_SPECS`: 50 formats (28 image, 22 video), each with one MIME type; Settings > File Formats has one switch per row (`ui/settings_format_row.slint`) | The `MimeType=` line can be generated from the table; the page gets a second switch column |
 | Open With | `system/desktop.rs` lists apps with `gio mime`, launches with `freedesktop-desktop-entry`; never reads or writes `mimeapps.list` | Reading and writing defaults is new |
-| Precedent | RustCut: single instance over a Unix socket in `$XDG_RUNTIME_DIR` named by a hash of the config dir, `Exec=rustcut %F`, `MimeType=video/*;...` | Proven in a sibling; the bus name below follows the same per-profile idea |
+| Feedback | Multiview hint (`HintKind`, text centered over the view), media pulse (`FeedbackIcon`: rating, saved, sound; no error variant), status line; **no toast component**, no desktop notifications | A toast layer and an error pulse are new |
+| Error tile | `ui/multiview_canvas.slint:214-240`: warning icon + text, set through `tile.error` (`instance_tiles.rs`, `instance_player_events.rs`) | Unsupported files can use the same tile |
+| Tab toolbar | `ui/image_tab_panel_toolbar.slint`: file name, resolution, refresh button above a tab | The likely home of the viewer-tab buttons **[R2]** |
+| Precedent | RustCut: single instance over a Unix socket in `$XDG_RUNTIME_DIR`, `Exec=rustcut %F`, `MimeType=video/*;...` | Proven in a sibling; RustView uses D-Bus instead (user decision) |
 
 ## How other viewers do it
 
-- **Gwenview**: one window per launch unless reused; View mode with a thumbnail bar of the file's folder; sort by name
-  (natural), date, size; long-standing complaints that its order does not follow Dolphin's. Plasma's default for images.
+- **Gwenview**: View mode with a thumbnail bar of the file's folder; sort by name (natural), date, size; long-standing
+  complaints that its order does not follow Dolphin's. Plasma's default for images.
 - **Loupe** (GNOME): opening a file loads the other images of its folder, sorted alphabetically (the file manager's
-  order for non-ASCII names); previous/next buttons and arrow keys; Delete moves to the trash; one window per file.
+  order for non-ASCII names); previous/next buttons and arrow keys; Delete moves to the trash.
 - **XnView MP**: option "Allow only one instance": a second launch opens the file as a new tab in the running window
   (known bug reports: the window does not always come to the front).
 - **nomacs / qView**: single-instance options; folder paging; minimal chrome.
 - Common to all: the folder of the file is the paging list; nothing is written into a catalog just because a file
   was viewed; the viewer reads the folder once when the file is opened.
 
+## Decisions (round 1, 2026-12-09)
+
+| Topic | Decision |
+|---|---|
+| Running instance | The running RustView takes the file; a reliable, standard single-instance mechanism, no lock files ("maximum reliability, effort does not matter") |
+| Hand-over | D-Bus, `org.freedesktop.Application`, strictly by the specs |
+| Start from the menu while running | Bring the open window to the front |
+| Which tab | Setting, default: a new tab each time (alternative: replace the last viewer tab) |
+| File already open | Focus that tab; as a setting (default on) |
+| Several files at once | One tab that pages over exactly the selected files; the view or each image can be moved into tabs of their own |
+| Confirmation above | 5 files, as a setting |
+| Dialog or settings window open | Open the tab in the background at once and show a toast (toast switchable in Settings) |
+| Multiview fullscreen open | Open the tab in the background, short hint in the fullscreen |
+| Allowed outside the root | Crop and save in place, Save As, rename (F2), trash (Del), Open With / Open in File Manager / Copy Path, Duplicate and tab merge |
+| Marker | Icon only on the tab; the same icon with "Not in the library" in the Tag & Rate panel; ratings grayed and disabled; tooltips of disabled controls say why (context-sensitive) |
+| Tag & Rate panel | Grayed with the reason only, no buttons |
+| Ctrl+0..5 on a loose medium | Animated error icon overlay (like other feedback) plus the hint |
+| Inspector | File facts read at open (size, pixels, dates, path) |
+| In the root, not scanned | Index this one file at once, then open normally |
+| Format switched off | Show it as a loose medium; the File Formats page separates "library" and "viewing" clearly |
+| Into the library | Move to Library..., Copy to Library..., Save As into the root |
+| Default target folder | The last target used |
+| Browse after the transfer | Nothing moves; only the counts update |
+| Paging | Yes, through the folder of the file (exception to "a tab never pages", only for these tabs) |
+| Sort order | Natural name order by default; a button for these tabs changes it **[R2]** |
+| Paging list | Images and videos by default; a button for these tabs changes it |
+| Paging keys | Left/Right, Page Up/Down, wheel over the picture, Home/End; unsaved edits ask first |
+| Network folders | Always read the folder list, however long it takes (in the background) |
+| Cold start | Setting; default: the normal window with the file's tab in front, Browse loads behind it |
+| Closing the last viewer tab | RustView stays open and shows Browse |
+| Esc in a viewer tab | Nothing new |
+| Where to set defaults | As a column on Settings > File Formats **[R2]** for the layout |
+| What it can do | All images at once, all videos at once, per format; no "current application" column, no own "Restore previous" list |
+| Switching it off | "The system should handle it" **[R2]**: RustView removes only its own entries |
+| Videos in "Open With" | Yes |
+| Folders | RustView is offered for folders too; a folder opens in Browse; a folder outside the root shows an embedded message with icon and text (no dialog) **[R2]** for what else it shows |
+| Desktop entries | One entry "RustView" |
+| First-run prompt | No |
+| Unsupported file | Presented like a corrupt file **[R2]** |
+| Temporary folders | Hint when saving there |
+| Hidden folders in the root | Normal library media (they are in the library; there is no exclude feature) |
+| Ideas | Yes: "Already in the library?" check (button for these tabs), "Show in Browse". No: pending rating, thumbnail strip, Dolphin service menu, recent outside files, light start |
+
 ## Design
 
 ### 1. Entry points
 
 - `rustview [PATH|URI]...`: positional paths; `file://` URIs are accepted and decoded (percent-encoding, non-UTF-8
-  names via `OsString`). A directory argument opens that folder in Browse when it is in the root, else it is refused
-  with a message **[Q]**.
+  names via `OsString`). Other URI schemes and `-` are refused with a message.
 - Desktop file: `Exec=rustview %F`. With `%F` KIO and GVfs hand us local paths: a mounted share (kio-fuse or the GVfs
   FUSE mount) gives a FUSE path, otherwise KIO downloads a temporary copy and offers to upload it after a change. We
-  never speak `smb://` ourselves. `%U` would make us handle remote URLs; not wanted.
-- `MimeType=` lists every MIME type of `FORMAT_SPECS` that the system's shared-mime-info knows, plus common aliases
-  (`image/heif`, `image/x-icon`, `image/x-portable-pixmap`/`-graymap`/`-bitmap`, ...). A policy test compares the line
-  with the table. Types unknown to shared-mime-info (`image/x-qoi`, `video/h264`, ...) are left out: no file manager
-  would ever ask for them. Whether video types are listed at all is **[Q]** (listing them only adds RustView to
-  "Open With"; it never makes it the default).
-- One desktop file or a second, hidden one (`io.github.vommie.rustview.viewer.desktop`, `NoDisplay=true`,
-  `Exec=rustview --viewer %F`) that appears as "RustView Viewer" in "Open With" **[Q]**. Recommended: one file.
+  never speak `smb://` ourselves.
+- `MimeType=` lists every image and video MIME type of `FORMAT_SPECS` that shared-mime-info knows, plus common aliases
+  (`image/heif`, `image/x-icon`, `image/x-portable-pixmap`/`-graymap`/`-bitmap`, ...), and `inode/directory`. A policy
+  test compares the line with the table. Types unknown to shared-mime-info (`image/x-qoi`, `video/h264`, ...) are left
+  out. Listing a type only adds RustView to "Open With"; it never makes it the default.
+- **Folders**: a directory argument opens Browse. Below the root it selects that folder in the tree. Outside the root
+  Browse shows an embedded, centered message with icon and text ("This folder is outside your library"), no dialog
+  **[R2]**: message only, or the folder's content as a loose list. RustView is never set as the default for
+  `inode/directory` (that would replace Dolphin on every folder double click).
+- One desktop entry, "RustView".
 
 ### 2. Single instance and hand-over
 
-Recommended: **D-Bus, `org.freedesktop.Application`** on the well-known name `io.github.vommie.rustview` (matches
-the desktop file name, as the Desktop Entry spec wants), implemented with zbus (already a dependency).
+**D-Bus, `org.freedesktop.Application`** on the well-known name `io.github.vommie.rustview` (matches the desktop file
+name, as the Desktop Entry spec wants), implemented with zbus. Ownership of a bus name is the single-instance
+guarantee: the bus daemon grants a name to exactly one connection and releases it when the process dies (also after a
+crash or SIGKILL), so there is no stale lock to clean up.
 
-1. Right after the command line is parsed (before logging, Slint, LMDB), a launch with paths tries to call
-   `Open(uris, platform_data)` on the name. `platform_data` carries `activation-token` (from `XDG_ACTIVATION_TOKEN`)
-   and `desktop-startup-id` (from `DESKTOP_STARTUP_ID`). If the call succeeds, the process exits (target: < 50 ms,
-   measured). A launch without paths calls `Activate` (the window comes to the front) **[Q]**.
-2. Otherwise the process starts normally and requests the name after the first frame; a race between two cold starts
-   is decided by the bus (the loser forwards to the winner and exits; it has not shown a window yet).
-3. The running instance's listener thread receives `Open`, hops to the UI thread (`upgrade_in_event_loop`) and runs
-   the same open path as a cold start.
-4. Per profile: a profile with another config dir (the test profile, `--home DIR`) uses
+1. Right after the command line is parsed (before logging, Slint, LMDB), the process connects to the session bus and
+   requests the name with `DO_NOT_QUEUE`.
+2. **Name granted**: this is the primary instance; it serves the interface on `/io/github/vommie/rustview` and starts
+   normally. Requesting the name *before* the window exists closes the race between two cold starts (two quick double
+   clicks): the second request fails, that process forwards and exits without ever showing a window.
+3. **Name taken**: the process calls `Open(uris, platform_data)` (with paths) or `Activate(platform_data)` (without),
+   with `activation-token` (from `XDG_ACTIVATION_TOKEN`) and `desktop-startup-id` (from `DESKTOP_STARTUP_ID`), waits for
+   the reply (timeout 5 s) and exits with 0; on a timeout or error it reports it on stderr and exits non-zero (never a
+   second window on the same library). Target: < 50 ms, measured.
+4. The primary instance's handler thread queues the request and hops to the UI thread (`upgrade_in_event_loop`); the
+   D-Bus reply is sent once the request is accepted, so a caller never exits before its files are taken.
+5. **No session bus** (a broken session, a bare TTY): RustView starts as today without single-instance guarantees
+   and logs a warning.
+6. **Per profile**: a profile with another config dir (the test profile, `--home DIR`) uses
    `io.github.vommie.rustview.p<hash of the config dir>`, so a test instance never takes files meant for the user's
    RustView, and the other way round.
-5. Not `DBusActivatable=true` for now: the bus would start RustView with the bus daemon's environment (no display
-   variables before systemd's import, no working directory), and every launcher would depend on the service file.
-   It can come later; the interface is the same.
+7. **Shutdown**: the name is released first thing in `shutdown::run`; a caller that arrives then gets no owner and
+   starts a fresh instance after the old one is gone.
+8. `DBusActivatable=true` stays off for now (the bus would start RustView with the bus daemon's environment); the
+   interface is the same, so it can be switched on later.
 
-Alternative: a Unix socket like RustCut's (`$XDG_RUNTIME_DIR/rustview-<hash>.sock`). Same behavior, no standard
-interface, no `gapplication` tooling. **[Q]**
+Every window behavior here is tested on native Wayland (the default) and on X11 through XWayland.
 
 ### 3. Focus and activation
 
 - **Cold start**: read the token from the environment (`read_token_from_env`), pass it to the main window's attributes
-  (`with_activation_token` in the existing `with_winit_window_attributes_hook`), unset it for child processes. KWin then
-  focuses the new window even with strict focus-stealing prevention.
+  (`with_activation_token` in the existing `with_winit_window_attributes_hook`), unset it for child processes.
 - **Running instance, Wayland**: activate the main window with the forwarded token through our own `xdg_activation_v1`
   binding on winit's display (same technique as `system/dnd/wayland_source.rs`). Fallback under KWin: the helper
-  script activates the window (`workspace.activeWindow`). Without a valid token KWin marks the window as demanding
-  attention (task bar) instead of raising it; that is the compositor's rule and is accepted.
+  script activates the window. Without a valid token KWin marks the window as demanding attention instead.
 - **Running instance, X11**: `_NET_ACTIVE_WINDOW` client message with the startup id's timestamp (x11rb, in
   `viewer/x11/`).
 - A minimized main window is restored; a maximized one stays maximized; the window never moves.
-- If a modal dialog or the settings window is open, the files are queued and opened when it closes; the dialog comes
-  to the front meanwhile **[Q]**. If the Multiview fullscreen is open, the tab opens behind it and a hint says so **[Q]**.
+- **A dialog or the settings window is open**: the tab opens in the background at once, the dialog stays in front, and
+  a toast says what was opened (toast switchable in Settings) **[R2]** for its look.
+- **The Multiview fullscreen is open**: the tab opens behind it and the fullscreen shows a hint (`HintKind`).
 
 ### 4. Classifying an opened file
 
@@ -108,115 +163,99 @@ canonical root:
 
 | Case | Condition | Opens as |
 |---|---|---|
-| **A** library medium | below the root, record exists, not deleted | a normal tab of that record (`open_or_focus_media`); everything works |
-| **B** new in the root | below the root, no record (never scanned), format enabled | **[Q]** recommended: index this one file at once (record from `inspect_physical_file`, folder registered if new, MD5 on a worker afterwards), then case A |
+| **A** library medium | below the root, record exists, not deleted (hidden folders included) | a normal tab of that record; everything works |
+| **B** new in the root | below the root, no record (never scanned), format enabled for the library | this one file is indexed at once (record from `inspect_physical_file`, folder registered if new, MD5 on a worker afterwards), then case A |
 | **C** outside the root | not below the root, or no root set | a **loose medium** (below) |
-| **D** switched-off format | format disabled in Settings > File Formats | loose medium with the reason "format switched off" **[Q]** |
-| **E** not supported | extension and header unknown | not opened; a notification names the file (or RustView hands it to the system's next application **[Q]**) |
+| **D** switched-off format | the library switch of the format is off | loose medium; the reason says "This format is switched off for the library" |
+| **E** not supported | extension and header unknown | presented like a corrupt file **[R2]**: a tab with the error tile "Not supported", or no tab and an error toast |
 | **F** missing/unreadable | gone between the click and the open, no permission | error tile with the reason |
-
-"Below the root" also holds for a hidden or excluded folder inside the root; those open as loose media too, because
-the library deliberately does not cover them.
 
 ### 5. Loose media (files outside the library)
 
 - A **`MediaKey`** replaces the bare `MediaId` in tiles, tab sessions and the open path:
   `MediaKey::Library(MediaId)` or `MediaKey::Loose(LooseId)`. A `LooseMediaStore` (memory only) holds path, format,
   media type (from the header), size, mtime, pixel size once decoded, and the edit identity. Nothing of it is written
-  to LMDB or the thumbnail packs; thumbnails of loose media (tab grid, paging strip) live in the RAM cache only.
+  to LMDB or the thumbnail packs; thumbnails of loose media live in the RAM cache only.
 - The compiler then finds every place that needs a record (panels, rating, tags, rename, delete, refresh, library
   events, `close_guard`); each gets an explicit loose branch. Library events never reach loose tiles, except the
   "moved into library" event below.
-- **Locked for loose media** (grayed, with the reason as tooltip and in the panel):
-  rating and tags (panel, hotkeys Ctrl+0..5, context menu) always. Hotkeys show the Multiview hint
-  "Not in the library: copy or move it there to rate" instead of doing nothing.
-- **Allowed for loose media** **[Q]** (recommendation in brackets): view, zoom, video playback (yes); crop, Save As
-  (yes: no record is needed; Save As into the root indexes the copy as today); Save in place (yes, with the same
-  safety checks; disabled on read-only places); Open With, Open in File Manager, Copy path (yes); rename and delete to
-  the trash (plain file operations, no library involved: yes, each behind the existing dialogs); Duplicate tile, merge
-  tabs (yes).
-- **Visible marker**: a badge on the tab and the tab grid item ("Outside library", icon), a line at the top of the
-  Tag & Rate panel with the actions **Move to Library...** / **Copy to Library...**, and the inspector showing the file
-  facts read at open (size, pixel size, dates, path) instead of library fields **[Q]** (variants in the questionnaire).
-- Pending rating (idea **[Q]**): a rating given to a loose medium is kept in memory and applied when the file is moved
-  or copied into the library in the same session; lost otherwise (said in the tooltip).
+- **Locked**: rating and tags (panel, hotkeys, context menu). The Tag & Rate panel is grayed with the icon and "Not in
+  the library", no buttons; the stars are disabled.
+- **Allowed**: view, zoom, video playback, crop and save in place (same safety checks; disabled on read-only places),
+  Save As (into the root indexes the copy as today), rename and trash (plain file operations behind the existing
+  dialogs), Open With, Open in File Manager, Copy Path, Duplicate, tab merge.
+- **Marker**: one icon for "not in the library" (Tabler, **[R2]** which one), shown alone on the tab and the tab grid
+  item, with the text in the Tag & Rate panel, and named in the tooltip of every control that is disabled for this
+  reason ("Rating needs the file in your library").
+- **Rating keys** (Ctrl+0..5) on a loose medium: a new `FeedbackIcon` error variant (the marker icon in the error
+  color) as the usual pulse, together with the hint "Not in the library" **[R2]**.
+- **Inspector**: file facts read at open (size, pixel size, dates, path).
 
 ### 6. Into the library
 
-- **Move to Library...** / **Copy to Library...** open a folder picker that shows only the root's tree (the existing
-  folder dialog with the root as its top) plus New Folder; default target **[Q]**: the last folder used, or an
-  "Inbox" folder in the root.
+- **Move to Library...** / **Copy to Library...** live in the tab toolbar of these tabs **[R2]** and in the context
+  menu. They open a folder picker that shows only the root's tree plus New Folder, preselected on the last target.
 - The transfer uses `robust_move_file` / a copy, then `FolderCreator::register_existing` (if the folder is new to the
   library) and a new `index_single_file` built from `index_edited_copy`'s steps; conflicts use the existing
   overwrite/rename questions.
 - Afterwards the tile switches from `Loose` to `Library` in place (like `adopt_saved_copy` after Save As): same
-  picture, no new decode; rating and tags unlock; the Browse tree reloads that folder's counts; a pending rating is
-  applied.
-- Drag and drop of a loose tab onto a tree folder does the same (later milestone).
+  picture, no new decode; rating and tags unlock; Browse stays where it is and only the tree's counts change.
+- **"Already in the library?"** (idea accepted): a button for these tabs hashes the loose file (MD5, on a worker, only
+  on the click) and looks it up in the library's hash index; a hit names the library file and offers "Show in Browse".
+- **Show in Browse** (idea accepted) for files below the root: opens the file's folder in Browse and selects it.
 
 ### 7. Paging through the folder
 
-Recommended: an opened file pages through **its folder** (like Gwenview and Loupe), which is an exception to "a tab
-never pages" **[Q]**:
-
-- A third origin, `OriginKind::Folder`, with its own list source: case A/B folders use the library's records (no
-  drive access, the library's sort order); case C folders are read **once, when the file is opened** (one `readdir`,
-  names only, filtered by the extension table; no `stat` unless sorting by date or size, then on a worker). That read
-  is tied to the user's explicit open, so it satisfies the core principle.
-- Sort order **[Q]**: natural name order (Dolphin's default) recommended; date and size as choices; no attempt to read
-  Dolphin's per-folder view properties.
-- Keys: the Fullscreen paging keys of the keymap (Left/Right, Page Up/Down, wheel over an image) in a new keymap area
-  "Viewer Tab" **[Q]**; videos keep their player keys as today.
+- A third origin, `OriginKind::Folder` (a "viewer tab"), with its own list source: case A/B folders use the library's
+  records (no drive access); case C folders are read **once, when the file is opened** (one `readdir`, names only,
+  filtered by the extension table; `stat` only for sorting by date or size, on a worker). That read is tied to the
+  user's explicit open, so it satisfies the core principle.
+- **Sort order**: natural name order by default; a sort menu in the tab toolbar of these tabs **[R2]** (name, date
+  modified, date taken, size, type; ascending/descending).
+- **List content**: images and videos by default; a toolbar button switches between images, videos and both.
+- **Keys**: Left/Right, Page Up/Down, wheel over an image, Home/End, in a new keymap area "Viewer Tab"; on a video the
+  arrow keys stay the player's seek keys and Page Up/Down page.
+- **Unsaved edits**: paging goes through `close_guard`, so a cropped picture asks first.
 - No folder watching (no inotify): a file deleted meanwhile is skipped with a hint; F5 reads the list again.
-- Paging replaces the tile's medium (through `close_guard` for unsaved edits), never opens new tabs.
-- Large folders (10,000+ entries) are read on a worker; the tab shows the opened file at once.
-- Remote/FUSE folders **[Q]**: no neighbor list by default (a `readdir` on a slow share can take seconds), or read it
-  with a time limit.
-- Videos in the list: images only, or images and videos **[Q]**.
+- **Network folders**: the list is always read completely, in the background, however long it takes; the opened file
+  shows at once and paging starts as soon as the list is there.
+- Large folders (10,000+ entries) are read on a worker.
+- Position "12 / 48" in the tab toolbar.
 
 ### 8. Several files and repeated opens
 
-- One `Open` call with several files (Dolphin: select, Enter) **[Q]**: recommended one tab that pages over exactly the
-  selected files (the selection replaces the folder list); alternatives: one tab per file, or one Multiview tab for
-  2-4 files.
-- More than a limit (e.g. 20) asks before opening.
-- A file that is already open in a tab focuses that tab instead of opening a second one **[Q]**.
-- Reuse (Gwenview style) **[Q]**: each open makes a new tab, or the last viewer tab is replaced (keeps the tab bar
-  short), as a setting.
+- One `Open` call with several files (Dolphin: select, Enter): one tab that pages over exactly the selected files (the
+  selection replaces the folder list). The existing **Open as Tab** of the media bar moves the shown medium into a tab
+  of its own; **Open each in its own tab** (tab toolbar **[R2]**) splits the selection into one tab per file.
+- More files than the limit (setting, default 5) ask before opening.
+- A file that is already open in a tab focuses that tab (setting, default on).
+- New tab or replace the last viewer tab: setting, default new tab.
 
-### 9. Cold start as a viewer
+### 9. Cold start and closing
 
-- The window is shown with the tab already active (the Browse state loads as usual in the background). The opened
-  file is decoded first; the folder tree and Browse list come after it. Startup stages get a `ViewerOpen` mark; the
-  time to the first picture is measured like the existing startup stages.
-- Closing: when RustView was started for a file and the last viewer tab is closed, the app **[Q]**: stays open in
-  Browse (recommended for a media manager) or quits (Gwenview-like). Esc in a viewer tab **[Q]**: nothing (today),
-  close the tab, or quit when started as a viewer.
-- Optional "light start" (do not load the Browse list until Browse is shown) is a measured optimization, not part of
-  the first version.
+- Setting for the cold start: the normal window with the file's tab in front (default), or the Multiview fullscreen.
+  The opened file is decoded first; the folder tree and Browse list come after it. A `ViewerOpen` startup stage marks
+  the first picture.
+- Closing the last viewer tab leaves RustView open in Browse. Esc keeps its current meaning.
 
-### 10. Default application (Settings)
+### 10. Settings
 
-New settings page **System Integration** (sidebar after Viewer) **[Q]** for the name and place:
-
-- **Status line**: "RustView opens N of 28 image formats and M of 22 video formats".
-- **Buttons**: "Make RustView the default for all images", "... for all videos", "Restore previous defaults".
-- **Per-format table**: format, MIME type, current default application (name and icon), a switch. Grouped Images /
-  Videos, with the search field of the Formats page.
-- **Writing**: `$XDG_CONFIG_HOME/mimeapps.list`, `[Default Applications]` gets `type=io.github.vommie.rustview.desktop;`
-  and `[Added Associations]` gets RustView prepended; every other line is kept (rust-ini, as for `kwinrulesrc`), the
-  file is written atomically (`atomic-write-file`), a backup is made once. Before the change, the previous default of
-  every changed type is stored in `$XDG_STATE_HOME/rustview/default-apps.json`; "Restore" writes those back and removes
-  RustView's lines (then the distribution's `kde-mimeapps.list`, i.e. Gwenview, applies again). After writing, KDE's
-  cache is refreshed (`kbuildsycoca6` if present, else nothing: KService notices the file change).
-- **Reading**: the effective default follows the mime-apps spec order (`~/.config/kde-mimeapps.list`,
-  `~/.config/mimeapps.list`, `/etc/xdg/...`, `/usr/share/applications/kde-mimeapps.list`, ...); a crate that implements
-  the spec is preferred over own code (to be chosen at implementation), `xdg-mime query default` as a cross-check in
-  tests only. Read only when the page is opened.
-- **Plasma**: System Settings > Default Applications (Image viewer, Video player) and > File Associations read the
-  same file, so they show RustView afterwards; choosing Gwenview there undoes it, which RustView's page then shows.
-- Writing outside RustView's own folders is an explicit user action on this page only, never automatic, never at
-  install time.
+- **Settings > File Formats** gets a second switch column per row, "Open from system" (RustView is the default
+  application for that format), next to today's library switch, with "All on / All off" per section and column
+  **[R2]** for the exact layout. Viewing is always possible for every format RustView can read.
+- **Writing**: `$XDG_CONFIG_HOME/mimeapps.list`; switching on puts `type=io.github.vommie.rustview.desktop;` into
+  `[Default Applications]` and prepends RustView in `[Added Associations]`; switching off removes only RustView's own
+  entries, so the system decides again (Plasma's Default Applications page, the distribution's `kde-mimeapps.list`)
+  **[R2]**. Every other line is kept (rust-ini, as for `kwinrulesrc`), the file is written atomically
+  (`atomic-write-file`). After writing, KDE's cache is refreshed (`kbuildsycoca6` if present).
+- **Reading**: the switch shows whether RustView is the effective default, following the mime-apps spec order
+  (`~/.config/kde-mimeapps.list`, `~/.config/mimeapps.list`, `/etc/xdg/...`,
+  `/usr/share/applications/kde-mimeapps.list`, ...); a crate that implements the spec is preferred (chosen at
+  implementation). Read only when the page is opened. A change made in Plasma's System Settings shows on the next open.
+- **Settings > Viewer**, new section "Files opened from the system": new tab or replace the last viewer tab; focus a
+  tab that already shows the file; ask above N files (default 5); cold start view; toast for files opened in the
+  background (on/off).
+- Writing outside RustView's own folders happens only on a click on this page, never at install time or start.
 
 ### 11. Edge cases
 
@@ -225,22 +264,18 @@ New settings page **System Integration** (sidebar after Viewer) **[Q]** for the 
   becomes case B).
 - **File renamed or deleted** outside RustView while open: the picture stays; Save asks (existing conflict identity);
   paging skips it.
-- **Temporary files** (mail attachments, browser downloads, KIO copies of remote files): loose; Save in place writes
-  into the temporary copy, and KIO asks to upload it when RustView exits; a hint in the save dialog for paths below
-  `/tmp`, `$XDG_RUNTIME_DIR` or the cache dir **[Q]**.
+- **Temporary files** (mail attachments, browser downloads, KIO copies of remote files): loose; saving below `/tmp`,
+  `$XDG_RUNTIME_DIR` or the cache dir shows a hint in the save flow; KIO asks to upload a changed remote copy when
+  RustView exits.
 - **Archives** (Ark/`zip:/` through KIO): KIO extracts one temporary file; no neighbors.
 - **Trash** (`trash:/`): Dolphin passes the real path in `~/.local/share/Trash/files`; loose, Delete disabled.
-- **Read-only places** (DVD, mounted ISO, `/usr/share`): Save in place, rename and delete disabled with the reason.
+- **Read-only places** (DVD, mounted ISO, `/usr/share`): save in place, rename and delete disabled with the reason.
 - **Removable drives** unmounted while a tab is open: error tile on the next decode; nothing else breaks.
 - **Animated and multi-page** files: shown like in Browse; editing refused as today.
-- **Disabled format, corrupt file, huge picture**: the existing error tile and decoder limits.
-- **Two cold starts at once** (two Dolphin double clicks quickly): the bus decides; no second window.
+- **Two cold starts at once**: decided by the bus name (section 2).
 - **Different user profile** (test profile): own bus name, no cross-talk.
-- **Running `rustview api`** while the app runs: unchanged (headless, own LMDB handle).
-- **Shutdown in progress** when `Open` arrives: the listener refuses; the caller starts a new instance after the old
-  name is gone (waits up to 2 s).
+- **Running `rustview api`** while the app runs: unchanged (headless, own LMDB handle, no bus name).
 - **Unicode and spaces** in names: paths stay `OsString` end to end; logs go through `LogObscurer`.
-- **Directory argument**, **`-` (stdin)**, **URLs other than `file://`**: refused with a message (no stdin support).
 
 ### 12. Logging and privacy
 
@@ -251,12 +286,12 @@ MIME types and desktop ids are not user data.
 
 | # | Content | Done when |
 |---|---|---|
-| M1 | CLI paths, `org.freedesktop.Application` listener and forwarding, activation (cold start token, Wayland `xdg_activation_v1`, X11 `_NET_ACTIVE_WINDOW`), `Exec=rustview %F`, generated `MimeType=` + policy test; opens **case A** files as normal tabs | double click in Dolphin opens a library medium in the running or a new RustView, focused, on Wayland and X11 |
-| M2 | `MediaKey`, `LooseMediaStore`, loose tabs (**case C/D**), locks with reasons, markers, inspector from file facts, hints for rating keys | any picture or video from anywhere opens; nothing is written to the library |
-| M3 | `OriginKind::Folder`, folder list (library for A/B, one `readdir` for C), sort, paging keys, skip missing | paging like Gwenview, measured on a 10,000-file folder |
-| M4 | Case B on-demand indexing, Move/Copy to Library with folder picker, in-place switch to a library tile, pending rating | a loose file becomes a rated library medium in two clicks |
-| M5 | Settings > System Integration: read effective defaults, set per format / all, restore, backup | Plasma's Default Applications shows RustView; Restore brings Gwenview back |
-| M6 | Edge cases (temp, remote, read-only, multi-file limits, dialogs/fullscreen queueing), docs (`docs/system_viewer.md`, README), startup measurement | all edge cases of section 11 checked in the test environment |
+| M1 | CLI paths, D-Bus single instance (`org.freedesktop.Application`, name before the window), forwarding, activation (cold start token, Wayland `xdg_activation_v1`, X11 `_NET_ACTIVE_WINDOW`), `Exec=rustview %F`, generated `MimeType=` + policy test; opens **case A/B** files as normal tabs and folders below the root in Browse | a double click in Dolphin opens a library medium in the running or a new RustView, focused, on native Wayland and X11 |
+| M2 | `MediaKey`, `LooseMediaStore`, loose tabs (**case C/D/E**), locks with reasons, marker icon, context tooltips, error pulse, inspector from file facts | any picture or video from anywhere opens; nothing is written to the library |
+| M3 | `OriginKind::Folder`, folder list (library for A/B, one `readdir` for C), selection lists, sort menu, list content button, paging keys, skip missing, network folders in the background | paging like Gwenview, measured on a 10,000-file folder |
+| M4 | Move/Copy to Library with folder picker, in-place switch to a library tile, "Already in the library?", Show in Browse | a loose file becomes a rated library medium in two clicks |
+| M5 | File Formats page: "Open from system" column, All on/off, reading the effective default, writing `mimeapps.list` | Plasma's Default Applications shows RustView; switching off gives the choice back to Plasma |
+| M6 | Toast layer, Settings > Viewer section, background opening behind dialogs and the fullscreen, folders outside the root in Browse, edge cases (temp, remote, read-only, multi-file limits), README, startup measurement | all edge cases of section 11 checked in the test environment, on native Wayland and X11 |
 
 Each milestone is a testable state with its own version bump.
 
@@ -267,9 +302,13 @@ Each milestone is a testable state with its own version bump.
   per site.
 - **Focus on Wayland**: tokens can be refused by KWin (user clicked elsewhere meanwhile); our own `xdg_activation_v1`
   binding must use winit's display and surface. Fallback: KWin helper.
-- **Startup time**: a viewer is judged by its cold start; forwarding must not load anything heavy, and the cold path
-  must not decode the Browse list before the opened picture.
-- **mimeapps.list**: KDE caches associations, distributions ship `kde-mimeapps.list`, and other tools rewrite the user
-  file; RustView keeps a backup and a restore and never writes without a click.
-- **User decision "a tab never pages"**: folder paging needs an explicit exception.
+- **Startup time**: forwarding must not load anything heavy, and the cold path must not decode the Browse list before
+  the opened picture.
+- **mimeapps.list**: KDE caches associations and other tools rewrite the user file; RustView changes only its own
+  entries and never writes without a click.
 - **LMDB in two processes**: avoided by the single instance; `rustview api` already coexists.
+
+## Side finding
+
+`folders.support_dot_hidden_files` (Settings > Folders, "Support .hidden files") is stored and shown but never read:
+`library/folder_walker.rs` reads `.hidden` files unconditionally. To be fixed separately.
