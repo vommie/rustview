@@ -9,6 +9,15 @@ The entries before 0.3.82 were reconstructed from the git history (first to last
 
 ## [Unreleased]
 
+## [0.6.29] - 2026-12-09
+
+### Changed
+
+- Tooltips always wait for the delay from Settings > Appearance (Tooltip Display Delay). Before, moving the pointer on
+  to another button or row while a tooltip was shown (or up to 0.7 s after it closed) showed the next one at once.
+- In lists (favorites, tag history, the settings' option rows, the metadata inspector's lines) the tooltip stands at
+  the pointer's position when it appears, no longer at the middle of the row.
+
 ## [0.6.28] - 2026-12-08
 
 ### Fixed
@@ -1352,7 +1361,8 @@ First usable version: the application skeleton grew into a working media browser
 ### Added
 - Initial commit of the project.
 
-[Unreleased]: https://github.com/vommie/rustview/compare/v0.6.28...HEAD
+[Unreleased]: https://github.com/vommie/rustview/compare/v0.6.29...HEAD
+[0.6.29]: https://github.com/vommie/rustview/compare/v0.6.28...v0.6.29
 [0.6.28]: https://github.com/vommie/rustview/compare/v0.6.25...v0.6.28
 [0.6.25]: https://github.com/vommie/rustview/compare/v0.6.23...v0.6.25
 [0.6.23]: https://github.com/vommie/rustview/compare/v0.6.21...v0.6.23

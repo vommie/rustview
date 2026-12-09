@@ -3,18 +3,18 @@ import { Theme } from "styles.slint";
 // one bubble per window, drawn by `GlobalTooltipLayer` (global_tooltip_layer.slint) on top of everything (no popup
 // window, so it never grabs the pointer). An element embeds a `TooltipHost` (or wraps its children in a `TooltipArea`):
 // it waits for the hover delay and hands its tip and its rectangle to `GlobalTooltip`. The layer places the bubble next
-// to the element with a tail pointing at it (`TooltipLogic.place`, Rust `src/ui/tooltip/placement.rs`), glides from
-// element to element and shows the next tip at once while one just closed. RustView keeps its extras: an icon before
-// the text, tips of context menu entries only while a menu is open, and tips that follow the pointer.
+// to the element with a tail pointing at it (`TooltipLogic.place`, Rust `src/ui/tooltip/placement.rs`) and glides from
+// element to element. Every tip waits for the delay, also right after another one closed (user 2026-12-09: no
+// warm-up that shows the next one at once). RustView keeps its extras: an icon before the text, tips of context menu
+// entries only while a menu is open, tips that follow the pointer, and list rows whose tip stands at the pointer.
 
 import { IconId } from "icons.slint";
 
 export global TooltipSettings {
     // Settings > Appearance (`appearance.enable_tooltips`, `appearance.tooltip_delay_ms`).
     in-out property <bool> enabled: true;
+    // Every tooltip waits for it, also right after another one closed (user 2026-12-09).
     in-out property <duration> default-delay: 600ms;
-    // After a tooltip closed, the next one within this time shows at once (moving along a row of buttons).
-    out property <duration> warm-up: 700ms;
     out property <color> background: Theme.background.with-alpha(0.957);
     out property <color> border: Theme.surface-selected.with-alpha(0.8);
     out property <color> text: Theme.text;
@@ -108,8 +108,6 @@ export global GlobalTooltip {
     in-out property <TipRect> anchor;
     // Counts the shows: a host knows whether the bubble is still its own.
     in-out property <int> serial;
-    // A tooltip closed a moment ago: the next one skips the delay (the layer cools it down).
-    in-out property <bool> warm;
     // The previous bubble was still fading out: the new one glides from its place.
     in-out property <bool> recent;
     in-out property <bool> glide;
@@ -123,7 +121,6 @@ export global GlobalTooltip {
         root.anchor = anchor;
         root.serial += 1;
         root.is-visible = true;
-        root.warm = true;
         return root.serial;
     }
 
@@ -139,20 +136,19 @@ export global GlobalTooltip {
         }
     }
 
-    /// The pointer left: the next tooltip close by shows at once.
+    /// The pointer left.
     public function hide() {
         root.is-visible = false;
     }
 
-    /// A press or a closed dialog: the next tooltip waits for the delay again.
+    /// A press or a closed dialog (the same as `hide()` since every tooltip waits for the delay).
     public function hide-cold() {
         root.is-visible = false;
-        root.warm = false;
     }
 }
 
-/// Embedded in an element: shows its tip next to the element after the hover delay (at once while another tooltip
-/// just closed). The element's touch area calls `on-hover-enter()`/`on-hover-leave()` (or `enter()`/`leave()`) and
+/// Embedded in an element: shows its tip next to the element after the hover delay, always (also right after another
+/// tooltip closed). The element's touch area calls `on-hover-enter()`/`on-hover-leave()` (or `enter()`/`leave()`) and
 /// `press()` on a press.
 export component TooltipHost inherits Rectangle {
     in property <string> text;
@@ -174,7 +170,12 @@ export component TooltipHost inherits Rectangle {
     in property <bool> follow-cursor;
     in property <length> offset-x: 0px;
     in property <length> offset-y: 0px;
+    // The pointer's x relative to the host (≥ 0; list rows bind it to their touch area's `mouse-x`): the bubble stands
+    // where the pointer is when it shows, instead of at the middle (user 2026-12-09: "an der Mausposition"). Read only
+    // then, so a pointer moving over a shown bubble's element does not drag it.
+    in property <length> pointer-x: -1px;
 
+    property <length> placed-x: -1px;
     property <bool> is-hovered;
     property <length> mouse-x;
     property <length> mouse-y;
@@ -212,6 +213,14 @@ export component TooltipHost inherits Rectangle {
                 height: 16px,
             };
         }
+        if root.placed-x >= 0px {
+            return {
+                x: root.absolute-position.x + Math.min(root.placed-x, root.width),
+                y: root.absolute-position.y + root.offset-y,
+                width: 0px,
+                height: root.height,
+            };
+        }
         return {
             x: root.absolute-position.x + root.offset-x,
             y: root.absolute-position.y + root.offset-y,
@@ -233,6 +242,7 @@ export component TooltipHost inherits Rectangle {
 
     function show-now() {
         if root.wanted {
+            root.placed-x = root.pointer-x;
             root.shown-serial = GlobalTooltip.show(root.tip, root.rect());
         }
     }
@@ -242,9 +252,9 @@ export component TooltipHost inherits Rectangle {
         if !root.wanted {
             return;
         }
-        if GlobalTooltip.warm {
-            timer.running = false;
-            root.show-now();
+        // `restart()` only restarts a running timer.
+        if timer.running {
+            timer.restart();
         } else {
             timer.start();
         }
@@ -330,6 +340,8 @@ export component TooltipArea inherits Rectangle {
     in property <length> offset-y: 0px;
     in property <MouseCursor> cursor: MouseCursor.default;
     in property <bool> in-menu;
+    // The bubble stands at the pointer's x when it shows (list rows), not at the middle of the area.
+    in property <bool> at-pointer;
 
     callback clicked();
     // A press of the right mouse button (a control with a second meaning on the right click).
@@ -351,6 +363,7 @@ export component TooltipArea inherits Rectangle {
         follow-cursor: root.follow-cursor;
         offset-x: root.offset-x;
         offset-y: root.offset-y;
+        pointer-x: root.at-pointer ? touch.mouse-x : -1px;
     }
 
     property <bool> timer-started;

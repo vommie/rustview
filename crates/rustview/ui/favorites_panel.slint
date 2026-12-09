@@ -23,6 +23,7 @@ export component FavoriteItemRow inherits Rectangle {
     tooltip-host := TooltipHost {
         text: root.item.path;
         is-enabled: true;
+        pointer-x: fav-touch.mouse-x;
     }
 
     fav-touch := TouchArea {

@@ -55,6 +55,7 @@ export component MetadataRow inherits Rectangle {
         height: 100%;
         text: root.tooltip;
         tooltip-enabled: root.tooltip != "";
+        at-pointer: true;
 
         HorizontalLayout {
             spacing: 4px;
@@ -93,6 +94,7 @@ export component MetadataPathRow inherits Rectangle {
         height: 100%;
         text: root.tooltip != "" ? root.tooltip : root.path-value;
         tooltip-enabled: root.tooltip != "" || root.path-value != "-";
+        at-pointer: true;
 
         HorizontalLayout {
             spacing: 4px;
