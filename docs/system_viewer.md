@@ -1,8 +1,7 @@
 # RustView as the system image viewer (concept)
 
-Status: **concept, not implemented.** Round 1 of the user's decisions (2026-12-09) is worked in. Points still open are
-marked **[R2]** and are asked in a second, short questionnaire; this document is updated again before any code is
-written.
+Status: **concept, decided, not implemented.** Both rounds of the user's decisions (2026-12-09) are worked in; no
+open questions remain. Implementation starts only after the user's go-ahead, milestone by milestone.
 
 ## Goal
 
@@ -10,7 +9,8 @@ A double click on a picture (optionally a video) in Dolphin or any other program
 wherever the file lives. RustView stays a root-based media manager: only media below the root folder are in the
 library and can be rated and tagged. Files outside the root can be viewed, paged and edited, and can be moved or copied
 into the library in one step. Folders can be opened in Browse through "Open With". RustView can register itself as the
-default application per format or for all supported images or videos, on the File Formats page.
+default application per format or for all supported images or videos, on the File Formats page, which separates
+three things per format: in the library, viewable from outside, and the system's file association.
 
 Non-goals: no second library, no hidden records for outside files, no watching of folders, no KIO or GVfs code of our
 own, no lock files, no first-run prompt to become the default viewer.
@@ -35,7 +35,7 @@ own, no lock files, no first-run prompt to become the default viewer.
 | Open With | `system/desktop.rs` lists apps with `gio mime`, launches with `freedesktop-desktop-entry`; never reads or writes `mimeapps.list` | Reading and writing defaults is new |
 | Feedback | Multiview hint (`HintKind`, text centered over the view), media pulse (`FeedbackIcon`: rating, saved, sound; no error variant), status line; **no toast component**, no desktop notifications | A toast layer and an error pulse are new |
 | Error tile | `ui/multiview_canvas.slint:214-240`: warning icon + text, set through `tile.error` (`instance_tiles.rs`, `instance_player_events.rs`) | Unsupported files can use the same tile |
-| Tab toolbar | `ui/image_tab_panel_toolbar.slint`: file name, resolution, refresh button above a tab | The likely home of the viewer-tab buttons **[R2]** |
+| Tab toolbar | `ui/image_tab_panel_toolbar.slint`: file name, resolution, refresh button above a tab | The home of the viewer-tab buttons (user decision) |
 | Precedent | RustCut: single instance over a Unix socket in `$XDG_RUNTIME_DIR`, `Exec=rustcut %F`, `MimeType=video/*;...` | Proven in a sibling; RustView uses D-Bus instead (user decision) |
 
 ## How other viewers do it
@@ -74,24 +74,28 @@ own, no lock files, no first-run prompt to become the default viewer.
 | Default target folder | The last target used |
 | Browse after the transfer | Nothing moves; only the counts update |
 | Paging | Yes, through the folder of the file (exception to "a tab never pages", only for these tabs) |
-| Sort order | Natural name order by default; a button for these tabs changes it **[R2]** |
-| Paging list | Images and videos by default; a button for these tabs changes it |
+| Sort order | Natural name order by default; a select in the tab toolbar: name, date modified, date taken, size, type, ascending/descending |
+| Paging list | Images and videos by default; a select in the tab toolbar changes it |
 | Paging keys | Left/Right, Page Up/Down, wheel over the picture, Home/End; unsaved edits ask first |
 | Network folders | Always read the folder list, however long it takes (in the background) |
 | Cold start | Setting; default: the normal window with the file's tab in front, Browse loads behind it |
 | Closing the last viewer tab | RustView stays open and shows Browse |
 | Esc in a viewer tab | Nothing new |
-| Where to set defaults | As a column on Settings > File Formats **[R2]** for the layout |
+| Where to set defaults | Settings > File Formats, three switch columns "Library", "Viewer", "Assoc." (short titles, the header tooltips explain them); Assoc. on turns Viewer on, Assoc. off leaves Viewer alone; "All on / All off" per section and column |
 | What it can do | All images at once, all videos at once, per format; no "current application" column, no own "Restore previous" list |
-| Switching it off | "The system should handle it" **[R2]**: RustView removes only its own entries |
+| Switching it off | RustView removes only its own entries; Plasma decides which application opens the type |
 | Videos in "Open With" | Yes |
-| Folders | RustView is offered for folders too; a folder opens in Browse; a folder outside the root shows an embedded message with icon and text (no dialog) **[R2]** for what else it shows |
+| Folders | RustView is offered for folders in "Open With", never as their default; a folder opens in Browse; a folder outside the root shows only an embedded, centered message with icon and text (no dialog, no content) |
 | Desktop entries | One entry "RustView" |
 | First-run prompt | No |
-| Unsupported file | Presented like a corrupt file **[R2]** |
+| Unsupported file | A tab with the error tile "Not supported", like a corrupt file |
 | Temporary folders | Hint when saving there |
 | Hidden folders in the root | Normal library media (they are in the library; there is no exclude feature) |
 | Ideas | Yes: "Already in the library?" check (button for these tabs), "Show in Browse". No: pending rating, thumbnail strip, Dolphin service menu, recent outside files, light start |
+| Marker icon | Tabler `database-off` |
+| Toast | Bottom right in the main window, with a "Show" button, gone after 4 s; only ever in the main window (never in dialogs, the settings window or the fullscreen) |
+| Tab toolbar of viewer tabs | Icon buttons with tooltips, no labels; groups separated as in section 6a |
+| Rating keys on a loose medium | The pulse with the `database-off` icon in the error color plus the hint "Not in the library" |
 
 ## Design
 
@@ -107,8 +111,8 @@ own, no lock files, no first-run prompt to become the default viewer.
   test compares the line with the table. Types unknown to shared-mime-info (`image/x-qoi`, `video/h264`, ...) are left
   out. Listing a type only adds RustView to "Open With"; it never makes it the default.
 - **Folders**: a directory argument opens Browse. Below the root it selects that folder in the tree. Outside the root
-  Browse shows an embedded, centered message with icon and text ("This folder is outside your library"), no dialog
-  **[R2]**: message only, or the folder's content as a loose list. RustView is never set as the default for
+  Browse shows only an embedded, centered message with icon and text ("This folder is outside your library", with the
+  root folder named below), no dialog and no content. RustView is never set as the default for
   `inode/directory` (that would replace Dolphin on every folder double click).
 - One desktop entry, "RustView".
 
@@ -153,7 +157,10 @@ Every window behavior here is tested on native Wayland (the default) and on X11 
   `viewer/x11/`).
 - A minimized main window is restored; a maximized one stays maximized; the window never moves.
 - **A dialog or the settings window is open**: the tab opens in the background at once, the dialog stays in front, and
-  a toast says what was opened (toast switchable in Settings) **[R2]** for its look.
+  a toast says what was opened: bottom right of the main window, "strand.jpg opened in a new tab" with a **Show**
+  button, gone after 4 s (switchable in Settings > Viewer). The toast layer belongs to the main window only: Slint
+  globals are per window, so it is an element of `MainWindow` and no other window gets one (checked on native Wayland
+  and X11).
 - **The Multiview fullscreen is open**: the tab opens behind it and the fullscreen shows a hint (`HintKind`).
 
 ### 4. Classifying an opened file
@@ -167,7 +174,8 @@ canonical root:
 | **B** new in the root | below the root, no record (never scanned), format enabled for the library | this one file is indexed at once (record from `inspect_physical_file`, folder registered if new, MD5 on a worker afterwards), then case A |
 | **C** outside the root | not below the root, or no root set | a **loose medium** (below) |
 | **D** switched-off format | the library switch of the format is off | loose medium; the reason says "This format is switched off for the library" |
-| **E** not supported | extension and header unknown | presented like a corrupt file **[R2]**: a tab with the error tile "Not supported", or no tab and an error toast |
+| **E** not supported | extension and header unknown | a tab with the error tile "Not supported" and the file name, like a corrupt file |
+| **G** viewer switched off | the format's "Viewer" switch is off | a tab with the error tile "Viewing this format from outside is switched off" (Settings > File Formats) |
 | **F** missing/unreadable | gone between the click and the open, no permission | error tile with the reason |
 
 ### 5. Loose media (files outside the library)
@@ -184,17 +192,17 @@ canonical root:
 - **Allowed**: view, zoom, video playback, crop and save in place (same safety checks; disabled on read-only places),
   Save As (into the root indexes the copy as today), rename and trash (plain file operations behind the existing
   dialogs), Open With, Open in File Manager, Copy Path, Duplicate, tab merge.
-- **Marker**: one icon for "not in the library" (Tabler, **[R2]** which one), shown alone on the tab and the tab grid
+- **Marker**: one icon for "not in the library", Tabler `database-off`, shown alone on the tab and the tab grid
   item, with the text in the Tag & Rate panel, and named in the tooltip of every control that is disabled for this
   reason ("Rating needs the file in your library").
 - **Rating keys** (Ctrl+0..5) on a loose medium: a new `FeedbackIcon` error variant (the marker icon in the error
-  color) as the usual pulse, together with the hint "Not in the library" **[R2]**.
+  color) as the usual pulse, together with the hint "Not in the library".
 - **Inspector**: file facts read at open (size, pixel size, dates, path).
 
 ### 6. Into the library
 
-- **Move to Library...** / **Copy to Library...** live in the tab toolbar of these tabs **[R2]** and in the context
-  menu. They open a folder picker that shows only the root's tree plus New Folder, preselected on the last target.
+- **Move to Library...** / **Copy to Library...** live in the tab toolbar of these tabs (6a) and in the context menu.
+  They open a folder picker that shows only the root's tree plus New Folder, preselected on the last target.
 - The transfer uses `robust_move_file` / a copy, then `FolderCreator::register_existing` (if the folder is new to the
   library) and a new `index_single_file` built from `index_edited_copy`'s steps; conflicts use the existing
   overwrite/rename questions.
@@ -204,15 +212,34 @@ canonical root:
   on the click) and looks it up in the library's hash index; a hit names the library file and offers "Show in Browse".
 - **Show in Browse** (idea accepted) for files below the root: opens the file's folder in Browse and selects it.
 
+### 6a. The tab toolbar of viewer tabs
+
+The 26 px toolbar above the tab (`ImageTabPanelToolbar`) keeps the file name and resolution on the left. Viewer tabs
+(origin `Folder`) add, all as icon buttons with tooltips and without labels, and the two selects from the component
+library (`ToolbarSelectButton`):
+
+| Group | Controls |
+|---|---|
+| Position | "12 / 48" (text) |
+| List | Sort select (name, date modified, date taken, size, type; ascending/descending), content select (images, videos, both) |
+| Tabs | Open each in its own tab (`arrows-split`; only when the list is a selection of several files) |
+| Library | Move to Library... (`database-import`), Copy to Library... (`database-plus`) |
+| Find | Already in the library? (`database-search`), Show in Browse (`folder-search`, only for files below the root) |
+| (separator) | Refresh (as today) |
+
+The icons are Tabler icons (the project allows no others, `tests/icon_policy.rs`); they are checked side by side in a
+real screenshot at implementation and swapped for other Tabler icons if they read wrong at 16 px. Library tabs keep
+today's toolbar.
+
 ### 7. Paging through the folder
 
 - A third origin, `OriginKind::Folder` (a "viewer tab"), with its own list source: case A/B folders use the library's
   records (no drive access); case C folders are read **once, when the file is opened** (one `readdir`, names only,
   filtered by the extension table; `stat` only for sorting by date or size, on a worker). That read is tied to the
   user's explicit open, so it satisfies the core principle.
-- **Sort order**: natural name order by default; a sort menu in the tab toolbar of these tabs **[R2]** (name, date
-  modified, date taken, size, type; ascending/descending).
-- **List content**: images and videos by default; a toolbar button switches between images, videos and both.
+- **Sort order**: natural name order by default; the sort select of the tab toolbar (6a). Date taken comes from the
+  file's metadata, read on a worker only when chosen.
+- **List content**: images and videos by default; the content select of the tab toolbar.
 - **Keys**: Left/Right, Page Up/Down, wheel over an image, Home/End, in a new keymap area "Viewer Tab"; on a video the
   arrow keys stay the player's seek keys and Page Up/Down page.
 - **Unsaved edits**: paging goes through `close_guard`, so a cropped picture asks first.
@@ -226,7 +253,7 @@ canonical root:
 
 - One `Open` call with several files (Dolphin: select, Enter): one tab that pages over exactly the selected files (the
   selection replaces the folder list). The existing **Open as Tab** of the media bar moves the shown medium into a tab
-  of its own; **Open each in its own tab** (tab toolbar **[R2]**) splits the selection into one tab per file.
+  of its own; **Open each in its own tab** (tab toolbar) splits the selection into one tab per file.
 - More files than the limit (setting, default 5) ask before opening.
 - A file that is already open in a tab focuses that tab (setting, default on).
 - New tab or replace the last viewer tab: setting, default new tab.
@@ -240,13 +267,21 @@ canonical root:
 
 ### 10. Settings
 
-- **Settings > File Formats** gets a second switch column per row, "Open from system" (RustView is the default
-  application for that format), next to today's library switch, with "All on / All off" per section and column
-  **[R2]** for the exact layout. Viewing is always possible for every format RustView can read.
+- **Settings > File Formats** gets three switch columns per row, with short titles and header tooltips that say
+  exactly what they do:
+  - **Library** (today's switch): the format is scanned into the library and shown in Browse.
+  - **Viewer** (new, stored as `formats.viewer_disabled_formats`, default all on): RustView opens files of this format
+    handed in from outside (double click, Open With, command line); off gives case G.
+  - **Assoc.** (new, not stored by RustView: it shows and changes the system's file association): RustView is the
+    default application for this format. Turning it on turns Viewer on; turning it off leaves Viewer as it is;
+    turning Viewer off turns Assoc. off as well (a default application that refuses the file makes no sense).
+  - Each section (Images, Videos) gets "All on / All off" per column. The header row is new on this page; the row
+    component (`ui/settings_format_row.slint`) gets two more switches with their own click areas, so a click on the
+    row keeps toggling only the library switch.
 - **Writing**: `$XDG_CONFIG_HOME/mimeapps.list`; switching on puts `type=io.github.vommie.rustview.desktop;` into
   `[Default Applications]` and prepends RustView in `[Added Associations]`; switching off removes only RustView's own
-  entries, so the system decides again (Plasma's Default Applications page, the distribution's `kde-mimeapps.list`)
-  **[R2]**. Every other line is kept (rust-ini, as for `kwinrulesrc`), the file is written atomically
+  entries, so the system decides again (Plasma's Default Applications page, the distribution's `kde-mimeapps.list`).
+  Every other line is kept (rust-ini, as for `kwinrulesrc`), the file is written atomically
   (`atomic-write-file`). After writing, KDE's cache is refreshed (`kbuildsycoca6` if present).
 - **Reading**: the switch shows whether RustView is the effective default, following the mime-apps spec order
   (`~/.config/kde-mimeapps.list`, `~/.config/mimeapps.list`, `/etc/xdg/...`,
@@ -290,7 +325,7 @@ MIME types and desktop ids are not user data.
 | M2 | `MediaKey`, `LooseMediaStore`, loose tabs (**case C/D/E**), locks with reasons, marker icon, context tooltips, error pulse, inspector from file facts | any picture or video from anywhere opens; nothing is written to the library |
 | M3 | `OriginKind::Folder`, folder list (library for A/B, one `readdir` for C), selection lists, sort menu, list content button, paging keys, skip missing, network folders in the background | paging like Gwenview, measured on a 10,000-file folder |
 | M4 | Move/Copy to Library with folder picker, in-place switch to a library tile, "Already in the library?", Show in Browse | a loose file becomes a rated library medium in two clicks |
-| M5 | File Formats page: "Open from system" column, All on/off, reading the effective default, writing `mimeapps.list` | Plasma's Default Applications shows RustView; switching off gives the choice back to Plasma |
+| M5 | File Formats page: Viewer and Assoc. columns with header tooltips and their coupling, All on/off, reading the effective default, writing `mimeapps.list` | Plasma's Default Applications shows RustView; switching off gives the choice back to Plasma |
 | M6 | Toast layer, Settings > Viewer section, background opening behind dialogs and the fullscreen, folders outside the root in Browse, edge cases (temp, remote, read-only, multi-file limits), README, startup measurement | all edge cases of section 11 checked in the test environment, on native Wayland and X11 |
 
 Each milestone is a testable state with its own version bump.
