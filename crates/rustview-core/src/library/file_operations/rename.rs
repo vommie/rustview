@@ -68,6 +68,20 @@ pub fn is_same_file_path(p1: &Path, p2: &Path) -> bool {
     }
 }
 
+/// Renames a file that has no record in the library (a loose medium, `library::loose`) inside its folder and returns its new
+/// path. Nothing of the library changes; an existing file of the new name is never replaced (a case-only rename of the same
+/// file is allowed).
+pub fn rename_plain_file(path: &Path, new_name: &str) -> Result<PathBuf, LibraryError> {
+    let name = FilenameValidator::validate(new_name)?;
+    let target = path.with_file_name(&name);
+    if (target.exists() || std::fs::symlink_metadata(&target).is_ok()) && !is_same_file_path(path, &target) {
+        return Err(LibraryError::FileOperationAlreadyExists(name));
+    }
+    robust_move_file(path, &target)?;
+    super::move_observer::notify(path, &target);
+    Ok(target)
+}
+
 impl FileOperations<'_> {
     #[inline]
     pub fn rename_media(&self, media_id: MediaId, new_filename: &str) -> Result<MediaRecord, LibraryError> {
@@ -287,5 +301,28 @@ impl FileOperations<'_> {
             new_path,
             validated_name,
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_plain_file_is_renamed_without_replacing_another() {
+        let dir = tempfile::tempdir().expect("dir");
+        let a = dir.path().join("a.png");
+        let b = dir.path().join("b.png");
+        std::fs::write(&a, b"a").expect("write");
+        std::fs::write(&b, b"b").expect("write");
+        assert!(matches!(
+            rename_plain_file(&a, "b.png"),
+            Err(LibraryError::FileOperationAlreadyExists(_))
+        ));
+        assert!(rename_plain_file(&a, "../c.png").is_err());
+        let moved = rename_plain_file(&a, " c.png ").expect("rename");
+        assert_eq!(moved, dir.path().join("c.png"));
+        assert!(!a.exists() && moved.exists());
+        assert_eq!(std::fs::read(&b).expect("read"), b"b");
     }
 }

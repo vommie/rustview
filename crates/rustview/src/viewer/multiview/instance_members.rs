@@ -29,6 +29,20 @@ impl MultiviewInstance {
         );
     }
 
+    /// A member `RustView` cannot show at all (a loose file of an unknown format): its tiles show `text` instead of starting a
+    /// decoder (`needs_start` skips tiles with an error).
+    pub fn member_unshowable(&mut self, id: MediaId, text: &str) {
+        for tile in self.tiles.iter_mut().filter(|t| t.media_id == id) {
+            tile.error = Some(text.to_owned());
+            tile.is_loading = false;
+        }
+        self.bump();
+        tracing::info!(
+            media_id = id,
+            "[Multiview: Members] A member cannot be shown; its tile says why"
+        );
+    }
+
     /// The file of a member is gone: its player is shut down, its tile shows an error and the sound moves on if it
     /// carried it.
     pub fn member_deleted(&mut self, id: MediaId) {

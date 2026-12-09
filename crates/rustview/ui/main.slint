@@ -291,6 +291,10 @@ export component MainWindow inherits Window {
     in-out property <int> viewer-tab-id: -1;
     // The shown Multiview tab holds several media and none is selected: the panels act on nothing and say so.
     in property <bool> tab-needs-selection: false;
+    /// The medium the panels show in the tab view is a file outside the library (rating and tags locked); the reason
+    /// line of the Tag & Rate panel.
+    in property <bool> tab-not-in-library: false;
+    in property <string> tab-lock-reason: "";
 
     in-out property <bool> is-preloading: false;
     in-out property <int> preload-current: 0;
@@ -1104,6 +1108,7 @@ export component MainWindow inherits Window {
                         action-bars: MultiviewTabBus.action-bars;
                         hint-text: MultiviewTabBus.hint-text;
                         hint-shown: MultiviewTabBus.hint-shown;
+                        hint-not-in-library: MultiviewTabBus.hint-not-in-library;
                         screen: MultiviewTabBus.screen;
                         background-mode: root.viewer-background-mode;
                         outer-color: #000000;
@@ -1391,6 +1396,8 @@ export component MainWindow inherits Window {
                 has-active-query: root.has-active-query;
                 is-tab-view: root.active-view-mode == 1;
                 selection-hint: root.active-view-mode == 1 && root.tab-needs-selection ? "Select a medium in the view" : "";
+                not-in-library: root.active-view-mode == 1 && root.tab-not-in-library;
+                lock-reason: root.tab-lock-reason;
                 filter-text <=> root.tag-filter-text;
                 tag-filter-is-regex <=> root.tag-filter-is-regex;
                 mode-toggled(assign) => { root.tag-mode-toggled(assign); }
@@ -1426,7 +1433,7 @@ export component MainWindow inherits Window {
         tag-history-panel := TagHistoryPanel {
             rows: root.tag-history-rows;
             tag-count: root.tag-history-count;
-            has-selection: root.has-file-selection;
+            has-selection: root.has-file-selection && !(root.active-view-mode == 1 && root.tab-not-in-library);
             tag-clicked(id) => { root.tag-history-tag-clicked(id); }
             geometry-changed(w) => { root.tag-history-geometry-changed(w); }
         }

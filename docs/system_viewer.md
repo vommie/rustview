@@ -1,6 +1,6 @@
 # RustView as the system image viewer (concept)
 
-Status: **M1 implemented (0.6.30), M2-M6 open.** Both rounds of the user's decisions (2026-12-09) are worked in; no
+Status: **M1 implemented (0.6.30), M2 implemented (0.6.31), M3-M6 open.** Both rounds of the user's decisions (2026-12-09) are worked in; no
 open questions remain. Each further milestone starts after the user's go-ahead.
 
 **M1 as built** (`system/single_instance/`, `system/activation/`, `system/kwin/activate.rs`, `viewer/x11/active_window.rs`,
@@ -11,6 +11,18 @@ processes must not share); zbus requests names with `AllowReplacement | ReplaceE
 off; on X11 under KWin `_NET_ACTIVE_WINDOW` of an XWayland client is refused while a Wayland window has the focus, so the KWin
 script activates the window there as well; several files open as one tab each (the last one in front) until M3 brings the
 paging tab; files of cases C-G are named in the status line until M2.
+
+**M2 as built** (core `library/loose.rs`, `file_operations::rename_plain_file`; app `ui/system_open/`, `ui/media/loose_refresh.rs`,
+`ui/file_dialogs/rename_loose.rs`, the loose branches of `viewer/manager/open.rs`, `ui/tabs/`, `ui/media/inspector.rs`,
+`ui/image_edit/library_update.rs`, `ui/multiview/rating.rs`, `ui/tag_panel.slint`): instead of a `MediaKey` enum through every
+signature, a loose medium is a `MediaId` of its own range (`FIRST_LOOSE_ID` 0x7000_0000 to 0x7fff_ffff: below 2^31, so it
+crosses Slint's `int` unchanged and never turns negative like the folder rows; `LibraryDatabase::next_id` refuses to enter
+it). Every read by id therefore finds no record for it and every write by id changes nothing; the sites that need its file
+or facts ask `loose::get/path/record` first (opening a tab, the tab identities, `MediaOpenWith::paths_for`, the rename
+dialog, the inspector, the refresh, Save As). A copy saved with Save As joins the library only below the root and in a
+format the library takes, without taking over anything; otherwise it is a loose medium too. The rating keys show the
+Multiview hint with the marker in the error color instead of a separate pulse (the two were drawn over each other). Case F
+(missing or unreadable) stays a status-line message; case G comes with the Viewer switch of M5.
 
 ## Goal
 

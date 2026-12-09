@@ -28,6 +28,15 @@ impl BridgeInspector {
 
         // When in Tab Mode, inspect the active tab's selected medium (the one medium of a tab of one) directly without
         // overwriting the browse selection
+        // A file shown without the library: the facts read from the file when it was opened.
+        if is_tab_mode
+            && let [id] = st.active_tab_media_ids.as_slice()
+            && let Some(medium) = rustview_core::library::loose::get(*id)
+        {
+            Self::render_loose(window, &medium);
+            return;
+        }
+
         if is_tab_mode && !st.active_tab_media_ids.is_empty() {
             let tab_items: Vec<&IndexedMediaRecord> = st
                 .all_folder_media
@@ -244,6 +253,36 @@ impl BridgeInspector {
         window.set_info_hash("-".into());
         window.set_info_hash_tooltip("".into());
         window.set_info_selection_count(0);
+    }
+
+    /// A loose medium: its file facts (no hash, it was never read whole), the date it was last changed instead.
+    fn render_loose(window: &MainWindow, medium: &rustview_core::library::loose::LooseMedium) {
+        let record = &medium.record;
+        Self::set_labels(window, "Size:", "Dimensions:", "Format:", "Modified:", "");
+        window.set_info_filename(record.filename.as_str().into());
+        window.set_info_filename_tooltip(format!("{} (not in the library)", record.filename).into());
+        window.set_info_path_label("Path:".into());
+        let parent = medium
+            .path
+            .parent()
+            .map(|p| p.to_string_lossy().into_owned())
+            .unwrap_or_default();
+        window.set_info_path(parent.clone().into());
+        window.set_info_path_tooltip(parent.into());
+        window.set_info_size(format_filesize(record.file_size).into());
+        window.set_info_size_tooltip(format_bytes_with_locale(record.file_size).into());
+        let dimensions = if record.width > 0 && record.height > 0 {
+            format!("{} x {}", record.width, record.height)
+        } else {
+            "-".to_owned()
+        };
+        window.set_info_dimensions(dimensions.into());
+        window.set_info_format(record.format.display_name().into());
+        window.set_info_hash(crate::ui::models::format_timestamp(record.modification_time).into());
+        window.set_info_hash_tooltip(
+            format!("Created: {}", crate::ui::models::format_timestamp(record.creation_time)).into(),
+        );
+        window.set_info_selection_count(1);
     }
 
     fn render_single(window: &MainWindow, item: &IndexedMediaRecord) {

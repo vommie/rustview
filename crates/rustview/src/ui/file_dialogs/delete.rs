@@ -157,6 +157,10 @@ impl DeleteFileDialogController {
             followup(media_ids);
         }
         for &id in media_ids {
+            // A file shown without the library has no record to purge; a later open of its path is a new medium.
+            if rustview_core::library::loose::is_loose(id) {
+                rustview_core::library::loose::deleted(id);
+            }
             ctx.tab_manager.notify_media_deleted(id);
         }
 

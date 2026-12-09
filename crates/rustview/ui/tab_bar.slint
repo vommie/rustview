@@ -87,6 +87,7 @@ export component TabItemView inherits Rectangle {
     property <bool> shows-rating: root.show-rating-badge && root.tab.rating > 0;
     // The room the badges and the close button take at the right end.
     property <length> trailing: (root.tab.has-unsaved ? 14px : 0px) + (root.shows-rating ? 22px : 0px)
+        + (root.tab.not-in-library ? 20px : 0px)
         + (root.close-buttons != TabCloseButtons.none ? 22px : 0px);
 
     height: 26px;
@@ -122,7 +123,7 @@ export component TabItemView inherits Rectangle {
         }
 
         tooltip-host := TooltipHost {
-            text: root.tab.title;
+            text: root.tab.not-in-library ? root.tab.title + " (not in the library)" : root.tab.title;
             shortcut: root.tab.is-active
                 ? "The shown tab. Ctrl or Shift+click selects several, the wheel goes through the tabs, drag to reorder, right-click for its menu"
                 : "Click to show it. Ctrl or Shift+click selects several, the wheel goes through the tabs, drag to reorder, middle-click closes it";
@@ -215,6 +216,13 @@ export component TabItemView inherits Rectangle {
 
             if root.shows-rating: IconSlot {
                 icon: IconLookup.rating(root.tab.rating);
+                size: IconSize.md;
+            }
+
+            // A file outside the library: rating and tags are locked.
+            if root.tab.not-in-library: IconSlot {
+                icon: IconId.not-in-library;
+                color: Theme.text-muted;
                 size: IconSize.md;
             }
 

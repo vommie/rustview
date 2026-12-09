@@ -6,7 +6,7 @@ use super::models::{
 use super::schema::{
     CURRENT_SCHEMA_VERSION, CURRENT_THUMBNAIL_VERSION, DB_EXTERNAL_HASHES, DB_FOLDERS, DB_FOLDERS_BY_PARENT,
     DB_FOLDERS_BY_PATH, DB_MEDIA, DB_MEDIA_BY_FOLDER, DB_MEDIA_BY_HASH, DB_MEDIA_BY_TAG, DB_META, DB_SEQUENCES,
-    DB_TAGS, DB_TAGS_BY_MEDIA, DB_TAGS_BY_PARENT_NAME, DB_THUMBNAILS, DB_VIDEO_PREVIEWS, HASH_ALGORITHM,
+    DB_TAGS, DB_TAGS_BY_MEDIA, DB_TAGS_BY_PARENT_NAME, DB_THUMBNAILS, DB_VIDEO_PREVIEWS, HASH_ALGORITHM, SEQ_MEDIA_ID,
     SEQ_REFRESH_GEN,
 };
 use crate::media::{FileHash, MediaHasher};
@@ -146,6 +146,12 @@ impl LibraryDatabase {
     pub fn next_id(&self, wtxn: &mut heed::RwTxn, seq_key: &str) -> Result<u64, LibraryError> {
         let current = self.sequences.get(wtxn, seq_key)?.unwrap_or(0);
         let next = current + 1;
+        // Media ids above this belong to loose media (files shown without the library, `library::loose`).
+        if seq_key == SEQ_MEDIA_ID && next >= super::loose::FIRST_LOOSE_ID {
+            return Err(LibraryError::Io(std::io::Error::other(
+                "the library has no media ids left",
+            )));
+        }
         self.sequences.put(wtxn, seq_key, &next)?;
         Ok(next)
     }

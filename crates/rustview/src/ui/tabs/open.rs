@@ -27,6 +27,8 @@ impl BridgeViewerTabs {
             let st = state.read();
             if let Some(item) = st.all_folder_media.find(media_id) {
                 matches!(item.record.media_type, MediaType::Video)
+            } else if let Some(record) = rustview_core::library::loose::record(media_id) {
+                matches!(record.media_type, MediaType::Video)
             } else if let Ok(Some(record)) = library.media().get(media_id) {
                 matches!(record.media_type, MediaType::Video)
             } else {

@@ -13,7 +13,7 @@ mod rename;
 mod transfer;
 pub use move_observer::set_move_observer;
 pub use rename::FilenameValidator;
-pub use rename::is_same_file_path;
+pub use rename::{is_same_file_path, rename_plain_file};
 pub use transfer::robust_move_file;
 
 pub struct FileOperations<'a> {

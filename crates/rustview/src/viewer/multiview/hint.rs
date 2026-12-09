@@ -23,6 +23,8 @@ pub enum HintKind {
     SaveInProgress,
     /// The rating keys on a medium that cannot be rated (pending, deleted).
     NotRateable,
+    /// Rating or tags on a file outside the library.
+    NotInLibrary,
     /// The key of a media bar button the selected medium does not offer right now.
     NotOffered,
     /// A video player key while the selected medium is a picture (or a video that does not play).
@@ -47,6 +49,7 @@ impl HintKind {
             Self::PictureNotZoomable => "This picture cannot be zoomed",
             Self::SaveInProgress => "Saving in progress",
             Self::NotRateable => "This medium cannot be rated",
+            Self::NotInLibrary => "Not in the library",
             Self::NotOffered => "Not available for this medium",
             Self::NotAVideo => "Select a video",
             Self::AbRepeatOff => "The mpv script ab_repeat.lua is not active here",
@@ -71,5 +74,7 @@ mod tests {
         assert!(!HintKind::NoSelection.concerns_selection());
         assert_eq!(HintKind::NothingToSave.text(), "Nothing to save");
         assert!(HintKind::VideoNotZoomable.concerns_selection());
+        assert_eq!(HintKind::NotInLibrary.text(), "Not in the library");
+        assert!(HintKind::NotInLibrary.concerns_selection());
     }
 }

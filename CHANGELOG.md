@@ -9,6 +9,20 @@ The entries before 0.3.82 were reconstructed from the git history (first to last
 
 ## [Unreleased]
 
+## [0.6.31] - 2026-12-09
+
+### Added
+
+- Files from anywhere open in RustView: a picture or video outside the library folder (or of a format switched off for
+  the library, or while no library folder is set) opens in a tab like a library medium, without joining the library.
+  Nothing about it is written to the library. Viewing, zooming, playing, cropping and saving, Save As, renaming (F2), deleting,
+  Open With, Open in File Manager, Copy Path, Duplicate and merging tabs work as usual.
+- Such a tab carries a "not in the library" marker in the tab bar and the tab grid. The Tag & Rate panel is grayed with the
+  marker and the reason, and its rating buttons and tags name it in their tooltips. The rating keys (Ctrl+0..5) show the
+  hint "Not in the library" with the marker in red.
+- The Info panel shows such a file's size, pixel size, format and dates, read from the file when it was opened.
+- A file of a format RustView does not know opens in a tab that says "Not supported".
+
 ## [0.6.30] - 2026-12-09
 
 ### Added

@@ -214,6 +214,10 @@ impl BridgeTagHistory {
             crate::ui::multiview::tab_host::show_selection_hint();
             return;
         }
+        if is_tab_active && state.read().active_tab_not_in_library {
+            crate::ui::multiview::tab_host::show_not_in_library_hint();
+            return;
+        }
         let selected_ids = {
             let s = state.read();
             if is_tab_active {

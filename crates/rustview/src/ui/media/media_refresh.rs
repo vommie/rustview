@@ -107,6 +107,14 @@ impl BridgeMedia {
         origin: RefreshOrigin,
     ) {
         let quiet = origin == RefreshOrigin::Saved;
+        let (loose_ids, library_ids): (Vec<MediaId>, Vec<MediaId>) = selected_ids
+            .iter()
+            .copied()
+            .partition(|&id| rustview_core::library::loose::is_loose(id));
+        if !loose_ids.is_empty() {
+            Self::refresh_loose(window, tab_manager, state, loose_ids, quiet);
+        }
+        let selected_ids = library_ids.as_slice();
         let mut targets: Vec<(MediaId, PathBuf, MediaRecord)> = Vec::with_capacity(selected_ids.len());
         {
             let st = state.read();

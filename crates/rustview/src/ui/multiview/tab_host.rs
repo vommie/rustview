@@ -260,6 +260,15 @@ pub fn show_selection_hint() {
     }
 }
 
+/// A panel of the main window (Tag & Rate, tag history) was used on a file outside the library: the hint says why, over the
+/// tab view.
+pub fn show_not_in_library_hint() {
+    if let Some(instance) = current_instance() {
+        let host = instance.lock().hint_host();
+        super::commands::refused(host, HintKind::NotInLibrary);
+    }
+}
+
 /// The selected medium of the shown tab for a key the application carries out itself (F5), or `None` after the hint.
 pub fn key_target_media() -> Option<MediaId> {
     super::commands::target_media(&current_instance()?)

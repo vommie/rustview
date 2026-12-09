@@ -134,6 +134,8 @@ export struct TabItemModel {
     is_placeholder: bool,
     /// A picture of the tab has unsaved edits (a dot next to the title).
     has_unsaved: bool,
+    /// The tab shows one file outside the library (a marker icon; rating and tags are locked).
+    not_in_library: bool,
     // Its place in the strip of the top bar (`src/ui/tabs/strip_layout.rs`); hidden tabs wait behind "+n".
     x: length,
     width: length,
@@ -154,6 +156,8 @@ export struct TabGridItemModel {
     has_unsaved: bool,
     /// The keyboard mark of the grid is on this item (Settings > Hotkeys > Tab-Grid); it looks like the hover frame.
     is_marked: bool,
+    /// The item shows one file outside the library (a marker icon instead of a rating).
+    not_in_library: bool,
     icon: IconId,
     rating: int,
     has_tags: bool,

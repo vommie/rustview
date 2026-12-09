@@ -40,6 +40,7 @@ fn set(host: HostMode, kind: Option<HintKind>) -> bool {
             };
             if let Some(kind) = kind {
                 win.set_hint_text(kind.text().into());
+                win.set_hint_not_in_library(kind == HintKind::NotInLibrary);
             }
             win.set_hint_shown(kind.is_some());
         }
@@ -50,6 +51,7 @@ fn set(host: HostMode, kind: Option<HintKind>) -> bool {
             let bus = win.global::<MultiviewTabBus>();
             if let Some(kind) = kind {
                 bus.set_hint_text(kind.text().into());
+                bus.set_hint_not_in_library(kind == HintKind::NotInLibrary);
             }
             bus.set_hint_shown(kind.is_some());
         }

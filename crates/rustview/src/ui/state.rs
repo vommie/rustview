@@ -157,6 +157,9 @@ pub struct UiState {
     pub active_tab_media_ids: Vec<MediaId>,
     /// The shown tab holds several media and none is selected: the panels act on nothing and ask for a selection.
     pub active_tab_needs_selection: bool,
+    /// The medium the panels show in the tab view is a file outside the library (`rustview_core::library::loose`): rating
+    /// and tags are locked.
+    pub active_tab_not_in_library: bool,
     pub rubberband_session: RubberbandSession,
     pub active_tab_dnd_session: Option<TabDndSession>,
     pub active_sidebar_panel_tab: String,
@@ -241,6 +244,7 @@ impl Default for UiState {
             last_active_panel: LastActivePanel::Media,
             active_tab_media_ids: Vec::new(),
             active_tab_needs_selection: false,
+            active_tab_not_in_library: false,
             rubberband_session: RubberbandSession::default(),
             active_tab_dnd_session: None,
             active_sidebar_panel_tab: DEFAULT_LEFT_SIDEBAR_ACTIVE_PANEL_TAB.to_string(),

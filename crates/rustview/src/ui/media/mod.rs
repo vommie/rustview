@@ -10,6 +10,7 @@ use rustview_core::thumbnails::{ThumbnailLocation, VideoPreviewRecord};
 use slint::Timer;
 use std::cell::RefCell;
 
+mod loose_refresh;
 mod media_refresh;
 pub use media_refresh::RefreshOrigin;
 mod metadata_refresh;

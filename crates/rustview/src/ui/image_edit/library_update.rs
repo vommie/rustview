@@ -10,7 +10,10 @@ use crate::ui::media::{BridgeMedia, RefreshOrigin};
 use crate::ui::selection::BridgeFileSelection;
 use rustview_core::library::file_operations::is_same_file_path;
 use rustview_core::library::folders::normalize_path;
+use rustview_core::library::loose::{self, LooseMedium};
 use rustview_core::library::models::{MediaId, MediaRecord};
+use rustview_core::library::opened_path::NotInLibrary;
+use rustview_core::media::{FormatPolicy, MediaFormat};
 use std::path::Path;
 
 /// `media_id` was overwritten with its edited picture, or its edits were dropped for the file as it is on disk now.
@@ -54,6 +57,23 @@ pub fn after_export(
     let name = written.file_name()?.to_string_lossy().into_owned();
     let root = scope_root(context);
     let in_scope = root.as_deref().is_some_and(|r| normalize_path(folder).starts_with(r));
+    if loose::is_loose(source_id) {
+        // A copy of a file outside the library joins the library only below the root and in a format the library takes;
+        // anything else stays a loose medium. It has no rating or tags to take over.
+        let reason = if root.is_none() {
+            Some(NotInLibrary::NoRoot)
+        } else if !in_scope {
+            Some(NotInLibrary::OutsideRoot)
+        } else if !FormatPolicy::mask().shows(MediaFormat::from_path(written)) {
+            Some(NotInLibrary::FormatSwitchedOff)
+        } else {
+            None
+        };
+        if let Some(reason) = reason {
+            return loose_copy(written, reason);
+        }
+    }
+    let keep_assignments = keep_assignments && !loose::is_loose(source_id);
     let (folder_record, added) = match app.library.folder_creator().register_existing(folder, root.as_deref()) {
         Ok(registered) => registered,
         Err(e) => {
@@ -103,6 +123,26 @@ pub fn after_export(
     Some(record)
 }
 
+/// The copy of a loose medium stays loose: a medium of its own, shown in place of the original.
+fn loose_copy(written: &Path, reason: NotInLibrary) -> Option<MediaRecord> {
+    let canonical = std::fs::canonicalize(written).unwrap_or_else(|_| written.to_path_buf());
+    match LooseMedium::inspect(written, &canonical, reason) {
+        Ok(medium) => {
+            let id = loose::add(medium);
+            tracing::info!(
+                media_id = id,
+                ?reason,
+                "[ImageEdit: Library] The copy of a loose file stays outside the library"
+            );
+            loose::record(id)
+        }
+        Err(e) => {
+            tracing::warn!(error = %e, "[ImageEdit: Library] The copy of a loose file could not be read");
+            None
+        }
+    }
+}
+
 fn is_shown_folder(context: &EditContext, folder: &Path) -> bool {
     context
         .app
@@ -126,6 +166,9 @@ pub fn select_in_browse(
     path: &Path,
     lone: bool,
 ) {
+    if loose::is_loose(old) || loose::is_loose(new.id) {
+        return;
+    }
     let app = &context.app;
     let Some(folder) = path.parent() else { return };
     let in_scope = scope_root(context).is_some_and(|r| normalize_path(folder).starts_with(r));

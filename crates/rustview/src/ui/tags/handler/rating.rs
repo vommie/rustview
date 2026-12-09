@@ -17,6 +17,10 @@ impl TagActionHandler {
             crate::ui::multiview::tab_host::show_selection_hint();
             return;
         }
+        if is_tab_active && ctx.state.read().active_tab_not_in_library {
+            crate::ui::multiview::tab_host::show_not_in_library_hint();
+            return;
+        }
 
         let (selected_ids, is_assign_raw) = {
             let s = ctx.state.read();

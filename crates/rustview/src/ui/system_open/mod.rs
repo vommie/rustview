@@ -2,8 +2,10 @@
 //! (`system::single_instance`). A forwarded request brings the main window to the front first (`system::activation`). The paths
 //! are classified on a worker (`rustview_core::library::opened_path`: canonicalized, compared with the root, a new file below
 //! the root indexed at once), then the UI thread opens the media as tabs (the first one in front) and a folder in Browse.
-//! Files the library does not take (outside the root, switched-off or unknown formats) are named in the status line; viewing
-//! them without the library is the next milestone of `docs/system_viewer.md`.
+//! Files the library does not take (outside the root, no root set, a format switched off for the library, a format `RustView`
+//! does not know) open as loose media (`rustview_core::library::loose`): in a tab like the others, with rating and tags locked
+//! and nothing written to the library; a file of an unknown format shows an error tile saying so. Folders outside the root and
+//! paths that cannot be read are named in the status line.
 
 use crate::system::single_instance::inbox::{self, Request};
 use crate::ui::MainWindow;
@@ -16,6 +18,7 @@ use crate::ui::tabs::BridgeViewerTabs;
 use crate::viewer::ViewerTabManager;
 use parking_lot::RwLock;
 use rustview_core::library::Library;
+use rustview_core::library::loose::{self, LooseMedium};
 use rustview_core::library::models::{FolderId, MediaId};
 use rustview_core::library::opened_path::{self, NotInLibrary, OpenedPath};
 use rustview_core::media::FormatPolicy;
@@ -75,10 +78,13 @@ fn handle(context: &SystemOpenContext, request: Request) {
     let paths = request.paths;
     let spawned = std::thread::Builder::new().name("system-open".into()).spawn(move || {
         let mask = FormatPolicy::mask();
-        let classified: Vec<(PathBuf, OpenedPath)> = paths
+        let classified: Vec<(PathBuf, Opened)> = paths
             .into_iter()
             .map(|path| {
-                let opened = opened_path::classify(&library, root.as_deref(), mask, &path);
+                let opened = match opened_path::classify(&library, root.as_deref(), mask, &path) {
+                    OpenedPath::NotInLibrary(reason) => open_loose(&path, reason),
+                    other => Opened::Library(other),
+                };
                 (path, opened)
             })
             .collect();
@@ -98,13 +104,47 @@ fn handle(context: &SystemOpenContext, request: Request) {
     }
 }
 
+/// What an opened path became on the worker.
+enum Opened {
+    Library(OpenedPath),
+    /// A file shown without the library (its loose id).
+    Loose(MediaId),
+}
+
+/// Reads the facts of a file the library does not take and adds it to the loose media (worker thread).
+fn open_loose(path: &Path, reason: NotInLibrary) -> Opened {
+    let canonical = std::fs::canonicalize(path).unwrap_or_else(|_| path.to_path_buf());
+    match LooseMedium::inspect(path, &canonical, reason) {
+        Ok(medium) => {
+            let id = loose::add(medium);
+            tracing::info!(
+                media = %LogObscurer::path(path),
+                media_id = id,
+                ?reason,
+                "[SystemViewer] A file outside the library opens as a loose medium"
+            );
+            Opened::Loose(id)
+        }
+        Err(e) => Opened::Library(OpenedPath::Unreadable(e.to_string())),
+    }
+}
+
 /// Opens what was classified (UI thread): media as tabs, the last folder in Browse, the rest named in the status line.
-fn apply(context: &SystemOpenContext, classified: Vec<(PathBuf, OpenedPath)>) {
+fn apply(context: &SystemOpenContext, classified: Vec<(PathBuf, Opened)>) {
     let mut media: Vec<MediaId> = Vec::new();
     let mut folder: Option<(FolderId, PathBuf)> = None;
     let mut library_changed = false;
     let mut problems: Vec<String> = Vec::new();
     for (path, opened) in classified {
+        let opened = match opened {
+            Opened::Loose(id) => {
+                if !media.contains(&id) {
+                    media.push(id);
+                }
+                continue;
+            }
+            Opened::Library(opened) => opened,
+        };
         log_result(&path, &opened);
         match opened {
             OpenedPath::Medium { media_id, indexed } => {
@@ -121,7 +161,9 @@ fn apply(context: &SystemOpenContext, classified: Vec<(PathBuf, OpenedPath)>) {
                 library_changed |= registered;
                 folder = Some((folder_id, path));
             }
-            OpenedPath::NotInLibrary(reason) => problems.push(format!("{}: {}", file_name(&path), reason_text(reason))),
+            OpenedPath::NotInLibrary(reason) => {
+                problems.push(format!("{}: {}", file_name(&path), reason_text(reason)));
+            }
             OpenedPath::FolderOutsideRoot => {
                 problems.push(format!("{}: this folder is outside your library", file_name(&path)));
             }
@@ -169,11 +211,12 @@ fn apply(context: &SystemOpenContext, classified: Vec<(PathBuf, OpenedPath)>) {
     }
 }
 
-fn reason_text(reason: NotInLibrary) -> &'static str {
+/// Why a loose medium is not in the library, as the Tag & Rate panel says it.
+pub fn reason_text(reason: NotInLibrary) -> &'static str {
     match reason {
-        NotInLibrary::NoRoot => "no library folder is set yet (Settings > General)",
-        NotInLibrary::OutsideRoot => "the file is outside your library",
-        NotInLibrary::FormatSwitchedOff => "this format is switched off for the library (Settings > File Formats)",
+        NotInLibrary::NoRoot => "No library folder is set yet (Settings > General)",
+        NotInLibrary::OutsideRoot => "The file is outside your library folder",
+        NotInLibrary::FormatSwitchedOff => "This format is switched off for the library (Settings > File Formats)",
         NotInLibrary::NotSupported => "RustView does not support this format",
     }
 }

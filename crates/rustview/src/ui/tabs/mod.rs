@@ -91,6 +91,7 @@ impl BridgeViewerTabs {
                     shift_x: 0.0,
                     is_placeholder: false,
                     has_unsaved,
+                    not_in_library: rustview_core::library::loose::is_loose(t.media_id),
                     x: 0.0,
                     width: 0.0,
                     shown: true,
@@ -141,8 +142,10 @@ impl BridgeViewerTabs {
                 let mut st = state.write();
                 st.active_tab_media_ids.clear();
                 st.active_tab_needs_selection = false;
+                st.active_tab_not_in_library = false;
             }
             window.set_tab_needs_selection(false);
+            window.set_tab_not_in_library(false);
             BridgeInspector::update(window, state);
             BridgeTags::sync_tag_selection(window, library, state);
             StatusBarBridge::update_metrics(window, state);
@@ -159,12 +162,22 @@ impl BridgeViewerTabs {
         state: &RwLock<UiState>,
     ) {
         let target = tab_manager.get_active_tab().map(|tab| tab.panel_media_id());
+        // A file outside the library: rating and tags are locked, the Tag & Rate panel says why.
+        let loose = target.flatten().and_then(rustview_core::library::loose::get);
         {
             let mut st = state.write();
             st.active_tab_media_ids = target.flatten().into_iter().collect();
             st.active_tab_needs_selection = matches!(target, Some(None));
+            st.active_tab_not_in_library = loose.is_some();
         }
         window.set_tab_needs_selection(matches!(target, Some(None)));
+        window.set_tab_not_in_library(loose.is_some());
+        window.set_tab_lock_reason(
+            loose
+                .map(|medium| crate::ui::system_open::reason_text(medium.reason))
+                .unwrap_or_default()
+                .into(),
+        );
         tracing::debug!(
             selected = ?target.flatten(),
             needs_selection = matches!(target, Some(None)),

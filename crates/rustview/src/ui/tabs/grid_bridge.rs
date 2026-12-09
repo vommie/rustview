@@ -126,6 +126,7 @@ impl BridgeTabGrid {
                     is_selected: selection.contains(s.id),
                     is_marked: mark == Some(s.id),
                     has_unsaved,
+                    not_in_library: rustview_core::library::loose::is_loose(s.media_id),
                     icon: tab_icon(s),
                     rating: i32::from(s.record.rating),
                     has_tags: false,

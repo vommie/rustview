@@ -8,6 +8,7 @@ use crate::viewer::multiview::route::OriginKind;
 use crate::viewer::multiview::tile::TileSeed;
 use crate::viewer::tab_item::{TabCollection, TabTitleFormatter};
 use crate::viewer::types::{MULTIVIEW_TAB_MEDIA_ID, MediaTabSession, TabId};
+use rustview_core::library::loose;
 use rustview_core::library::models::{MediaId, MediaRecord};
 use rustview_core::media::MediaType;
 use rustview_core::settings::LogObscurer;
@@ -30,6 +31,9 @@ impl ViewerTabManager {
             .ok_or_else(|| ViewerError::DecodeFailed("the Multiview is not ready yet".to_string()))?;
         let instance = MultiviewInstance::create(sink, vec![Self::solo_seed(record, file_path)]);
         instance.lock().set_origin(OriginKind::Tab);
+        if let Some(text) = loose::get(record.id).and_then(|medium| medium.failure()) {
+            instance.lock().member_unshowable(record.id, &text);
+        }
         Ok(instance)
     }
 
@@ -45,6 +49,22 @@ impl ViewerTabManager {
             file_path.to_path_buf(),
             record.filename.clone(),
         )
+    }
+
+    /// The record and file of `media_id`: a record of the library, or the facts of a loose medium (a file shown without the
+    /// library, `rustview_core::library::loose`).
+    pub(crate) fn record_and_path(&self, media_id: MediaId) -> Result<(MediaRecord, std::path::PathBuf), ViewerError> {
+        if loose::is_loose(media_id) {
+            let medium = loose::get(media_id).ok_or(ViewerError::MediaNotFound(media_id))?;
+            return Ok((medium.record, medium.path));
+        }
+        let record = self
+            .library
+            .media()
+            .get(media_id)?
+            .ok_or(ViewerError::MediaNotFound(media_id))?;
+        let file_path = self.library.resolve_media_path(media_id)?;
+        Ok((record, file_path))
     }
 
     /// A new tab that shows `record` alone. Its title is the file name (numbered when a tab of the same medium has it already)
@@ -79,13 +99,7 @@ impl ViewerTabManager {
             return Ok((id, false));
         }
 
-        let record = self
-            .library
-            .media()
-            .get(media_id)?
-            .ok_or(ViewerError::MediaNotFound(media_id))?;
-
-        let file_path = self.library.resolve_media_path(media_id)?;
+        let (record, file_path) = self.record_and_path(media_id)?;
         let new_id = self.tab_counter.fetch_add(1, Ordering::Relaxed);
 
         if let Some(current_id) = *self.active_tab_id.read()
@@ -130,13 +144,7 @@ impl ViewerTabManager {
             return Ok((id, false));
         }
 
-        let record = self
-            .library
-            .media()
-            .get(media_id)?
-            .ok_or(ViewerError::MediaNotFound(media_id))?;
-
-        let file_path = self.library.resolve_media_path(media_id)?;
+        let (record, file_path) = self.record_and_path(media_id)?;
         let new_id = self.tab_counter.fetch_add(1, Ordering::Relaxed);
 
         let session = self.create_solo_session(&tabs, new_id, record, file_path.clone())?;
@@ -209,9 +217,7 @@ impl ViewerTabManager {
             match solo {
                 Some(media_id) if media_id == current => {}
                 Some(media_id) => {
-                    let record = self.library.media().get(media_id).ok().flatten();
-                    let path = self.library.resolve_media_path(media_id).ok();
-                    if let (Some(record), Some(path)) = (record, path)
+                    if let Ok((record, path)) = self.record_and_path(media_id)
                         && let Some(tab) = self.tabs.write().get_mut(tab_id)
                     {
                         tab.set_solo_identity(record, path);

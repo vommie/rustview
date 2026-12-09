@@ -18,6 +18,7 @@ export global MultiviewTabBus {
     // The hint of a key that had nothing to act on (`ui::multiview::hint`).
     in-out property <string> hint-text;
     in-out property <bool> hint-shown: false;
+    in-out property <bool> hint-not-in-library: false;
 
     callback tile-clicked(int /* tile index */, bool /* is_ctrl */);
     callback tile-zoom-wheel(int /* tile index */, length /* delta-y */, length /* x */, length /* y */);

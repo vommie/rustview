@@ -121,6 +121,13 @@ export component TabGridItemView inherits Rectangle {
                         size: IconSize.md;
                     }
 
+                    // A file outside the library: rating and tags are locked.
+                    if root.item.not-in-library : IconSlot {
+                        icon: IconId.not-in-library;
+                        color: Theme.text-muted;
+                        size: IconSize.md;
+                    }
+
                     Rectangle {
                         width: 16px;
                         height: 16px;

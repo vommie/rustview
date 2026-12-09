@@ -8,6 +8,7 @@ import { NodeButton } from "node_button.slint";
 import { CompactTagTreeList } from "tag_tree_compact.slint";
 import { TagPanelToolbar } from "tag_panel_toolbar.slint";
 import { TagSearchFilter } from "tag_search_filter.slint";
+import { TooltipArea } from "tooltips.slint";
 
 export component TagTreeItem inherits Rectangle {
     in property <TagNodeView> tag;
@@ -209,6 +210,11 @@ export component TagPanel inherits VerticalLayout {
     in property <bool> is-tab-view: false;
     // Shown below the rating buttons while the panel acts on nothing because a Multiview tab has no selected medium.
     in property <string> selection-hint: "";
+    // Set while the panel shows a file outside the library: rating and tags are locked, the panel says why
+    // (`lock-reason`, e.g. "Outside your library folder") and every control names it in its tooltip.
+    in property <bool> not-in-library: false;
+    in property <string> lock-reason: "";
+    property <bool> usable: root.has-selection && !root.not-in-library;
     in-out property <string> filter-text: "";
     in-out property <bool> tag-filter-is-regex: false;
     in property <[TagColumnView]> tag-columns: [];
@@ -248,12 +254,49 @@ export component TagPanel inherits VerticalLayout {
     }
 
     // b. Rating-Buttons: Rating Selector Bar
-    RatingBar {
-        selected-rating <=> root.selected-rating;
-        is-assign-mode: root.is-tab-view ? true : root.is-assign-mode;
-        has-selection: root.has-selection;
-        partial-ratings: root.partial-ratings;
-        rating-selected(r) => { root.rating-selected(r); }
+    TooltipArea {
+        height: 20px;
+        text: "Rating needs the file in your library";
+        tooltip-enabled: root.not-in-library;
+
+        RatingBar {
+            width: 100%;
+            height: 100%;
+            selected-rating <=> root.selected-rating;
+            is-assign-mode: root.is-tab-view ? true : root.is-assign-mode;
+            has-selection: root.usable;
+            partial-ratings: root.partial-ratings;
+            rating-selected(r) => { root.rating-selected(r); }
+        }
+    }
+
+    if root.not-in-library : HorizontalLayout {
+        alignment: center;
+        spacing: 6px;
+
+        IconSlot {
+            icon: IconId.not-in-library;
+            color: Theme.text-muted;
+            size: IconSize.md;
+        }
+
+        VerticalLayout {
+            alignment: center;
+
+            Text {
+                text: "Not in the library";
+                font-size: 11px;
+                font-weight: 700;
+                color: Theme.text-muted;
+            }
+
+            if root.lock-reason != "" : Text {
+                text: root.lock-reason;
+                font-size: 11px;
+                color: Theme.text-muted;
+                wrap: word-wrap;
+            }
+        }
     }
 
     if root.selection-hint != "" : Text {
@@ -293,7 +336,7 @@ export component TagPanel inherits VerticalLayout {
             height: 100%;
             columns: root.tag-columns;
             is-assign-mode: root.is-tab-view ? true : root.is-assign-mode;
-            has-selection: root.has-selection;
+            has-selection: root.usable;
             tag-clicked(id) => { root.tag-clicked(id); }
             tag-toggle-expand(id) => { root.tag-toggle-expand(id); }
             tag-context-menu(id, x, y) => { root.tag-context-menu(id, tree-area.x + x, tree-area.y + y); }
@@ -305,11 +348,20 @@ export component TagPanel inherits VerticalLayout {
             height: 100%;
             columns: root.tag-columns;
             is-assign-mode: root.is-tab-view ? true : root.is-assign-mode;
-            has-selection: root.has-selection;
+            has-selection: root.usable;
             tag-clicked(id) => { root.tag-clicked(id); }
             tag-toggle-expand(id) => { root.tag-toggle-expand(id); }
             tag-context-menu(id, x, y) => { root.tag-context-menu(id, tree-area.x + x, tree-area.y + y); }
             root-context-menu(x, y) => { root.root-context-menu(tree-area.x + x, tree-area.y + y); }
+        }
+
+        // Over the grayed tree of a file outside the library: says why at the pointer, takes the clicks.
+        if root.not-in-library : TooltipArea {
+            width: 100%;
+            height: 100%;
+            text: "Tags need the file in your library";
+            // The area is the whole tree: the bubble stands at the pointer, not at the tree's edge.
+            follow-cursor: true;
         }
     }
 }

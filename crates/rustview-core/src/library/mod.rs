@@ -13,6 +13,7 @@ pub mod folder_snapshot;
 pub mod folder_snapshot_patch;
 pub mod folder_walker;
 pub mod folders;
+pub mod loose;
 pub mod media;
 pub mod models;
 pub mod opened_path;

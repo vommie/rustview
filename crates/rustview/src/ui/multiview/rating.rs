@@ -45,6 +45,11 @@ impl MultiviewHandle {
         let Some(target) = super::commands::target_media(instance) else {
             return;
         };
+        if rustview_core::library::loose::is_loose(target) {
+            tracing::info!(rating, "[Multiview: Rating] Refused: the medium is not in the library");
+            super::commands::refused(host, HintKind::NotInLibrary);
+            return;
+        }
         let ids = {
             let state = app.state.read();
             rateable_ids(vec![target], |id| standing_of(&state, &app.library, id))

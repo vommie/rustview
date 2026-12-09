@@ -30,13 +30,15 @@ const MAX_APPS: CtxMenuActionId = 500;
 pub struct MediaOpenWith;
 
 impl MediaOpenWith {
-    /// The files of `ids`, resolved from the loaded folder first and the library after that; the drive is not touched.
+    /// The files of `ids`, resolved from the loaded folder first, then the loose media (files shown without the library), then the library; the drive is not touched.
     pub fn paths_for(state: &RwLock<UiState>, library: &Library, ids: &[MediaId]) -> Vec<PathBuf> {
         let mut paths = Vec::with_capacity(ids.len());
         let st = state.read();
         for &id in ids {
             if let Some(item) = st.all_folder_media.find(id) {
                 paths.push(item.full_path());
+            } else if let Some(p) = rustview_core::library::loose::path(id) {
+                paths.push(p);
             } else if let Ok(p) = library.resolve_media_path(id) {
                 paths.push(p);
             }

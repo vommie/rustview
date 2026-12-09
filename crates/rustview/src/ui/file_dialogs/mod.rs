@@ -2,6 +2,7 @@ pub mod conflict;
 pub mod delete;
 pub mod missing;
 pub mod remove_orphaned;
+mod rename_loose;
 
 pub use crate::ui::file_dialogs::conflict::{ConflictDialogParams, ConflictThumbInfo, FileOpsConflictDialogController};
 pub use crate::ui::file_dialogs::delete::DeleteFileDialogController;
@@ -68,10 +69,14 @@ impl FileRenameDialogController {
 
         let current_target = {
             let st = ctx.state.read();
-            st.all_folder_media
-                .iter()
-                .find(|m| m.record.id == media_id)
-                .map(|m| (m.record.filename.clone(), m.full_path()))
+            rustview_core::library::loose::get(media_id)
+                .map(|m| (m.record.filename, m.path))
+                .or_else(|| {
+                    st.all_folder_media
+                        .iter()
+                        .find(|m| m.record.id == media_id)
+                        .map(|m| (m.record.filename.clone(), m.full_path()))
+                })
                 .or_else(|| {
                     let path = ctx.library.resolve_media_path(media_id).ok()?;
                     let name = path.file_name().map(|n| n.to_string_lossy().to_string())?;
@@ -130,6 +135,10 @@ impl FileRenameDialogController {
                     return;
                 }
 
+                if rustview_core::library::loose::is_loose(media_id) {
+                    rename_loose::live_check(&w, &folder_edit, &trimmed);
+                    return;
+                }
                 match lib_edit.file_operations().check_rename_conflict(media_id, &trimmed) {
                     Ok(Some(conflict)) => {
                         let suggestion = FileOperations::generate_unique_filename(&folder_edit, &trimmed);
@@ -186,6 +195,17 @@ impl FileRenameDialogController {
                 return;
             }
 
+            if rustview_core::library::loose::is_loose(target_id_conf) {
+                match rename_loose::execute(target_id_conf, &trimmed, &ctx_conf, &win_main_conf, &fs_conf) {
+                    Ok(()) => Self::close(&dlg_ref_conf, &ctx_conf.state, &win_main_conf, &fs_conf),
+                    Err(message) => {
+                        if let Some(w) = win_weak_conf.upgrade() {
+                            w.set_error_message(message.into());
+                        }
+                    }
+                }
+                return;
+            }
             match ctx_conf
                 .library
                 .file_operations()
