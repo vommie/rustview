@@ -65,16 +65,23 @@ pub fn select_backend(selector: slint::BackendSelector, choice: Choice) -> slint
     match choice.window_system() {
         Some(WindowSystem::X11) => {
             event_loop.with_x11();
-            selector.with_winit_event_loop_builder(event_loop)
+            // The main window takes the cold start's startup id (`system::activation`).
+            selector
+                .with_winit_event_loop_builder(event_loop)
+                .with_winit_window_attributes_hook(crate::system::activation::window_attributes_hook)
         }
         Some(WindowSystem::Wayland) => {
             event_loop.with_wayland();
             // Relative pointer motion for the minimap's pointer lock (Slint does not forward device events); the Multiview
-            // fullscreen asks for its output before its window appears.
+            // fullscreen asks for its output before its window appears; the main window takes the cold start's activation token.
             selector
                 .with_winit_event_loop_builder(event_loop)
                 .with_winit_custom_application_handler(crate::ui::multiview::PointerLockEventHook)
-                .with_winit_window_attributes_hook(crate::ui::multiview::fullscreen_attributes_hook)
+                .with_winit_window_attributes_hook(|attributes| {
+                    crate::system::activation::window_attributes_hook(crate::ui::multiview::fullscreen_attributes_hook(
+                        attributes,
+                    ))
+                })
         }
         None => selector,
     }

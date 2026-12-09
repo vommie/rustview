@@ -8,6 +8,7 @@
 //! on it, brought to the front when it is activated), which winit cannot ask for on Wayland. Off on X11 and without `KWin`. The
 //! family's recipe (`RustSearch` `src/kwin/`), verified on Plasma 6.8 Wayland.
 
+pub mod activate;
 pub mod rules;
 
 use std::path::{Path, PathBuf};

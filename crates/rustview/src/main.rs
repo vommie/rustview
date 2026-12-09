@@ -1,6 +1,6 @@
 use rustview::app::cli::{Cli, Command};
 use rustview::system::SystemDisplayService;
-use rustview::system::{app_dirs, termination, window_system};
+use rustview::system::{app_dirs, single_instance, termination, window_system};
 use rustview::ui::{MainWindow, UiBridge, shutdown};
 use rustview_core::library::Library;
 use rustview_core::settings::memory_budget::BYTES_PER_MB;
@@ -29,6 +29,8 @@ struct WindowGeometryTracker {
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     startup_clock::begin();
+    // The launcher's activation token / startup id, taken out of the environment before any thread exists.
+    let startup_tokens = rustview::system::activation::StartupTokens::take_from_env();
     let cli = Cli::parse_process_args();
     let data_dir = app_dirs::data_dir();
     let config_dir = app_dirs::config_dir();
@@ -72,6 +74,23 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         }
     }
 
+    // One RustView per library: a start that finds one running hands its files over and ends, before logging, Slint or LMDB.
+    let cwd = std::env::current_dir().unwrap_or_else(|_| std::path::PathBuf::from("/"));
+    let (open_paths, refused_args) = single_instance::uris::to_paths(&cli.files, &cwd);
+    for (argument, reason) in &refused_args {
+        eprintln!("rustview: {}: {reason}", std::path::Path::new(argument).display());
+    }
+    let claim = single_instance::claim(&data_dir, open_paths, &startup_tokens);
+    if let single_instance::Claim::Forwarded(result) = &claim {
+        match result {
+            Ok(()) => std::process::exit(0),
+            Err(reason) => {
+                eprintln!("rustview: {reason}");
+                std::process::exit(1);
+            }
+        }
+    }
+
     // 3. Standard GUI Startup with structured logging output: the terminal, the lines in memory (log window, report) and the
     // log files while they are switched on. The level of the settings is applied once they are loaded.
     rustview_core::logging::init_app(rustview_core::logging::LogLevel::default())?;
@@ -79,6 +98,13 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     rustview_core::logging::install_panic_hook();
 
     tracing::info!("Launching RustView with Full Tracing & Persistent State...");
+    single_instance::log_claim(&claim);
+    if !refused_args.is_empty() {
+        tracing::warn!(
+            refused = refused_args.len(),
+            "[SingleInstance] Arguments that name no local file were skipped"
+        );
+    }
     startup_clock::mark("Main");
 
     // Ctrl+C, `kill` and a closed terminal run the same orderly shutdown as the close button (before any thread exists).
@@ -157,7 +183,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     // The look before the first window exists: Settings > Appearance > Theme, then the desktop's scheme once it answers.
     rustview::ui::theme::set_mode(&settings.get().appearance.theme);
     rustview::system::color_scheme::watch(rustview::ui::theme::set_system);
-    let main_window = MainWindow::new()?;
+    let main_window = rustview::system::activation::create_main_window(&startup_tokens, MainWindow::new)?;
     rustview::ui::tooltip::install(&main_window);
     startup_clock::mark("MainWindowCreated");
     rustview::ui::multiview::video_host::register(
@@ -465,6 +491,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         }
         CloseRequestResponse::HideWindow
     });
+
+    // Files of this start's command line and of every later start are opened from here on (`ui::system_open`).
+    rustview::ui::system_open::install(bridge.system_open());
 
     tracing::info!("RustView UI & Storage Engine Ready.");
     startup_clock::mark("BridgeReady");

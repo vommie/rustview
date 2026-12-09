@@ -78,6 +78,8 @@ pub struct ShutdownTargets<'a> {
 /// Runs the whole shutdown (the caller has claimed it with [`begin`]). UI thread only.
 pub fn run(targets: &ShutdownTargets<'_>) {
     let started = Instant::now();
+    // A start that comes now finds no owner of the bus name and starts anew once this process is gone.
+    crate::system::single_instance::release();
     tracing::info!(
         windows = WINDOWS.len(),
         "[Shutdown: Begin] Closing all windows and releasing the native resources"

@@ -97,6 +97,7 @@ library and the settings of an older one; a schema change that old data cannot s
 ## Command line
 
 ```bash
+rustview ~/Pictures/beach.jpg ~/Videos/clip.mp4      # open media (and folders) in the RustView that runs, or start it with them
 rustview api tag-tree --json
 rustview api get-media --path /media/clip.mp4 --json
 rustview api set-media --path /media/clip.mp4 --rating 5 --tags 1,4,7 --source MyTool --json

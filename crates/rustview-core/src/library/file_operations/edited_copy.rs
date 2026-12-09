@@ -14,6 +14,12 @@ use crate::settings::LogObscurer;
 use std::path::Path;
 
 impl FileOperations<'_> {
+    /// Adds the existing file `filename` of folder `folder_id` as a medium of its own (a file opened from outside the app that
+    /// no scan has seen yet); a known file of that name is refreshed instead. Returns its record.
+    pub fn index_single_file(&self, folder_id: FolderId, filename: &str) -> Result<MediaRecord, LibraryError> {
+        self.index_edited_copy(0, folder_id, filename, false)
+    }
+
     /// Adds the file `filename` of folder `folder_id` (written just now) as a medium made from `source_id`; with
     /// `keep_assignments` it gets the rating and the tags of `source_id`. Returns its record.
     pub fn index_edited_copy(

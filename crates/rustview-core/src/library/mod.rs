@@ -15,6 +15,7 @@ pub mod folder_walker;
 pub mod folders;
 pub mod media;
 pub mod models;
+pub mod opened_path;
 pub mod refresh;
 pub mod refresh_media_files;
 pub mod schema;

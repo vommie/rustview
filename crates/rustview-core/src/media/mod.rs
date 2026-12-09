@@ -1,3 +1,4 @@
+pub mod desktop_mime;
 pub mod detector;
 pub mod format_catalog;
 pub mod format_policy;

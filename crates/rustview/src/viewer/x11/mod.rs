@@ -2,6 +2,7 @@
 //! manager state of the main window, dialogs, dragging files out and the pointer lock of the minimap. The one exception is
 //! `error_handler`: libmpv may use Xlib (hardware decoding) and installs a process-wide Xlib error handler.
 
+mod active_window;
 mod dialog_hints;
 mod error_handler;
 mod ghost;
@@ -12,6 +13,7 @@ mod windows;
 mod wm_state;
 mod xdnd;
 
+pub use active_window::{activate_x11_window, startup_timestamp};
 pub use dialog_hints::{request_x11_modal_state, set_x11_dialog_parent};
 pub use error_handler::install_nonfatal_error_handler;
 pub use ghost::{GhostPixels, GhostWindow};

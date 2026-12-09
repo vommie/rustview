@@ -1,5 +1,7 @@
-//! The command line of the `rustview` binary (parsed with `clap`): no arguments start the application, `api ...` runs the headless
-//! API for other tools, `check` runs the checks of Settings > Debug, `--migrate-xnview` runs the `XnView` MP database migration.
+//! The command line of the `rustview` binary (parsed with `clap`): no arguments start the application, files and folders (paths or
+//! `file://` URIs) start it with them or hand them to the `RustView` that runs already (`system::single_instance`), `api ...` runs
+//! the headless API for other tools, `check` runs the checks of Settings > Debug, `--migrate-xnview` runs the `XnView` MP database
+//! migration.
 
 use clap::{Parser, Subcommand};
 use rustview_core::cli_api::ApiSubcommand;
@@ -16,6 +18,10 @@ use std::ffi::OsString;
 pub struct Cli {
     #[command(flatten)]
     pub migrate: MigrateOptions,
+
+    /// Images, videos or folders to open (paths or file:// URIs); a `RustView` that runs already opens them and this start ends
+    #[arg(value_name = "FILE")]
+    pub files: Vec<OsString>,
 
     #[command(subcommand)]
     pub command: Option<Command>,
@@ -152,6 +158,26 @@ mod tests {
         .expect("flags");
         assert!(!cli.migrate.include_missing);
         assert!(!cli.migrate.obfuscate_logs && cli.migrate.no_obfuscate_logs);
+    }
+
+    #[test]
+    fn files_start_the_application_with_them() {
+        let cli = Cli::try_parse_from(["rustview", "/a/b.jpg", "file:///c%20d.png", "rel.mp4"]).expect("files");
+        assert!(cli.command.is_none());
+        assert_eq!(cli.files, os(&["/a/b.jpg", "file:///c%20d.png", "rel.mp4"]));
+        // A subcommand name is the subcommand; `./check` is a file.
+        assert!(matches!(
+            Cli::try_parse_from(["rustview", "check"]).expect("check").command,
+            Some(Command::Check)
+        ));
+        assert_eq!(
+            Cli::try_parse_from(["rustview", "./check"]).expect("file").files,
+            os(&["./check"])
+        );
+        // After a file every word is a file.
+        let cli = Cli::try_parse_from(["rustview", "a.jpg", "check"]).expect("files");
+        assert!(cli.command.is_none());
+        assert_eq!(cli.files, os(&["a.jpg", "check"]));
     }
 
     #[test]

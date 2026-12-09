@@ -451,6 +451,19 @@ impl UiBridge {
         &self.tab_manager
     }
 
+    /// What opening files from outside needs (`ui::system_open`).
+    pub fn system_open(&self) -> crate::ui::system_open::SystemOpenContext {
+        crate::ui::system_open::SystemOpenContext {
+            window: self.window.clone_strong(),
+            library: self.library.clone(),
+            thumbnails: self.thumbnails.clone(),
+            settings: self.settings.clone(),
+            state: self.state.clone(),
+            tab_manager: self.tab_manager.clone(),
+            fullscreen: self.fullscreen.clone(),
+        }
+    }
+
     pub fn sync_root_folder(&self) {
         self.state.write().invalidate_folder_hierarchy();
         BridgeFolders::sync_root(

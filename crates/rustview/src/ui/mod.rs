@@ -35,6 +35,7 @@ pub mod settings_dialog;
 pub mod shutdown;
 pub mod state;
 pub mod status_bar;
+pub mod system_open;
 pub mod table_columns;
 pub mod tabs;
 pub mod tags;

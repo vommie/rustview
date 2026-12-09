@@ -1,3 +1,4 @@
+pub mod activation;
 pub mod app_dirs;
 pub mod clipboard;
 pub mod color_scheme;
@@ -11,6 +12,7 @@ pub mod fs_access;
 pub mod kwin;
 pub mod log_settings;
 pub mod renderer;
+pub mod single_instance;
 pub mod termination;
 pub mod window_system;
 

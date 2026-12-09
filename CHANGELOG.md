@@ -9,6 +9,20 @@ The entries before 0.3.82 were reconstructed from the git history (first to last
 
 ## [Unreleased]
 
+## [0.6.30] - 2026-12-09
+
+### Added
+
+- RustView can be opened with files and folders: `rustview PATH...` (paths or `file://` addresses), and the desktop entry
+  hands over what is opened with it (`Exec=rustview %F`). It offers RustView in "Open With" for every supported image and
+  video type and for folders; it does not make RustView the default application for any of them.
+- One RustView per library: a second start hands its files to the RustView that already runs (over D-Bus,
+  `org.freedesktop.Application`) and ends, without a second window. The running window comes to the front, also when it
+  was minimized, on Wayland and on X11.
+- A medium of the library opens in a tab; a file below the library folder that no refresh has found yet joins the library
+  at once and opens; a library folder opens in Browse. Files outside the library folder, of formats switched off for the
+  library or of unknown formats are not opened yet: the status line names the file and the reason.
+
 ## [0.6.29] - 2026-12-09
 
 ### Changed

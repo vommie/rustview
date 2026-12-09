@@ -1,7 +1,16 @@
 # RustView as the system image viewer (concept)
 
-Status: **concept, decided, not implemented.** Both rounds of the user's decisions (2026-12-09) are worked in; no
-open questions remain. Implementation starts only after the user's go-ahead, milestone by milestone.
+Status: **M1 implemented (0.6.30), M2-M6 open.** Both rounds of the user's decisions (2026-12-09) are worked in; no
+open questions remain. Each further milestone starts after the user's go-ahead.
+
+**M1 as built** (`system/single_instance/`, `system/activation/`, `system/kwin/activate.rs`, `viewer/x11/active_window.rs`,
+`ui/system_open/`, core `library/opened_path.rs` and `media/desktop_mime.rs`): checked on native Wayland and on X11 through
+XWayland (forwarded starts in about 55 ms with the debug build, two cold starts at once give one window, the name is released
+at quit). Differences to the design below: the bus name is derived from the **data** folder (the library is what two
+processes must not share); zbus requests names with `AllowReplacement | ReplaceExisting` by default, so both flags are switched
+off; on X11 under KWin `_NET_ACTIVE_WINDOW` of an XWayland client is refused while a Wayland window has the focus, so the KWin
+script activates the window there as well; several files open as one tab each (the last one in front) until M3 brings the
+paging tab; files of cases C-G are named in the status line until M2.
 
 ## Goal
 
@@ -136,8 +145,8 @@ crash or SIGKILL), so there is no stale lock to clean up.
    D-Bus reply is sent once the request is accepted, so a caller never exits before its files are taken.
 5. **No session bus** (a broken session, a bare TTY): RustView starts as today without single-instance guarantees
    and logs a warning.
-6. **Per profile**: a profile with another config dir (the test profile, `--home DIR`) uses
-   `io.github.vommie.rustview.p<hash of the config dir>`, so a test instance never takes files meant for the user's
+6. **Per profile**: a profile with another data dir (the test profile, any other `XDG_DATA_HOME`) uses
+   `io.github.vommie.rustview.p<hash of the data dir>`, so a test instance never takes files meant for the user's
    RustView, and the other way round.
 7. **Shutdown**: the name is released first thing in `shutdown::run`; a caller that arrives then gets no owner and
    starts a fresh instance after the old one is gone.
