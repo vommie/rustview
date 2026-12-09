@@ -7,6 +7,7 @@ use crate::media::{MediaFormat, MediaHasher, MetadataExtractor};
 use crate::util::cast::SaturatingAs;
 use std::path::Path;
 
+mod adopt;
 mod edited_copy;
 mod move_observer;
 mod rename;

@@ -9,6 +9,17 @@ The entries before 0.3.82 were reconstructed from the git history (first to last
 
 ## [Unreleased]
 
+## [0.6.33] - 2026-12-10
+
+### Added
+
+- A file opened from outside the library can join it: Move to Library and Copy to Library in the tab toolbar and the tab's
+  context menu pick a folder of the library (the folder used last comes first). The tab goes on showing the file, now as a
+  medium of the library, so rating and tags work at once; Browse stays where it is and its folder counts update. A file of the
+  same name in the target folder asks Keep Both, Replace or Cancel.
+- Already in the Library? compares a file from outside with the library by its content and offers to show the copy found.
+- Show in Browse in the tab toolbar and the tab's context menu opens the folder of a library medium and selects it.
+
 ## [0.6.32] - 2026-12-09
 
 ### Added

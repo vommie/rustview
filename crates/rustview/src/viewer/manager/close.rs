@@ -3,11 +3,12 @@
 use super::ViewerTabManager;
 use crate::viewer::multiview::instance::{MultiviewInstance, SharedInstance, WeakInstance};
 use crate::viewer::multiview::teardown;
-use crate::viewer::tab_item::TabCollection;
+use crate::viewer::tab_item::{TabCollection, TabTitleFormatter};
 use crate::viewer::types::{MediaTabSession, TabId};
 use rustview_core::library::models::{MediaId, MediaRecord};
 use rustview_core::settings::schema::SHUTDOWN_TEARDOWN_WAIT_MS;
 use std::collections::HashSet;
+use std::path::Path;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
@@ -263,6 +264,41 @@ impl ViewerTabManager {
     pub fn notify_media_renamed(&self, media_id: MediaId, new_filename: &str) {
         self.tabs.write().update_filename(media_id, new_filename);
         self.for_each_observed(|mv| mv.member_renamed(media_id, new_filename));
+    }
+
+    /// The file of medium `old` (a loose medium) joined the library as `new_id` at `path`: every tab and observed Multiview
+    /// that shows it shows the library medium from now on (`sync_tab_identities` then takes its record for the tab).
+    pub fn notify_media_adopted(
+        &self,
+        old: MediaId,
+        new_id: MediaId,
+        path: &Path,
+        identity: Option<&rustview_core::image_edit::conflict::FileIdentity>,
+    ) {
+        for instance in self.instances() {
+            instance.lock().member_adopted(old, new_id, path, identity.copied());
+        }
+        self.for_each_observed(|mv| {
+            mv.member_adopted(old, new_id, path, identity.copied());
+        });
+        self.sync_tab_identities();
+        // A tab of that file is named after it; the file may have got another name in the folder ("Keep Both").
+        let Some(name) = path.file_name().map(|n| n.to_string_lossy().into_owned()) else {
+            return;
+        };
+        let mut tabs = self.tabs.write();
+        let renamed: Vec<TabId> = tabs
+            .all()
+            .iter()
+            .filter(|t| t.media_id == new_id && t.title != name)
+            .map(|t| t.id)
+            .collect();
+        for tab_id in renamed {
+            let title = TabTitleFormatter::allocate_tab_title(tabs.all(), new_id, &name);
+            if let Some(tab) = tabs.get_mut(tab_id) {
+                tab.title = title;
+            }
+        }
     }
 
     pub fn notify_media_deleted(&self, media_id: MediaId) {

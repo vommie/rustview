@@ -190,6 +190,10 @@ export component MainWindow inherits Window {
     callback viewer-sort-direction();
     callback viewer-content-selected(int);
     callback viewer-split-selection();
+    // Into the library and back to Browse (src/ui/adopt/)
+    callback viewer-adopt-clicked(int, length, length);
+    callback viewer-find-in-library();
+    callback viewer-show-in-browse();
     // The wheel over a picture of a viewer tab (without Ctrl): the next file (down) or the previous one.
     callback viewer-page-wheel(length);
     in-out property <int> viewer-background-mode: 0;
@@ -948,6 +952,11 @@ export component MainWindow inherits Window {
                         sort-descending: root.viewer-sort-descending;
                         content-idx <=> root.viewer-content-idx;
                         sort-selected(idx) => { root.viewer-sort-selected(idx); }
+                        not-in-library: root.tab-not-in-library;
+                        in-library: !root.tab-not-in-library && !root.tab-needs-selection && root.viewer-tab-id >= 0;
+                        adopt-clicked(kind, x, y) => { root.viewer-adopt-clicked(kind, x, y); }
+                        find-in-library-clicked => { root.viewer-find-in-library(); }
+                        show-in-browse-clicked => { root.viewer-show-in-browse(); }
                         sort-direction-clicked => { root.viewer-sort-direction(); }
                         content-selected(idx) => { root.viewer-content-selected(idx); }
                         split-clicked => { root.viewer-split-selection(); }

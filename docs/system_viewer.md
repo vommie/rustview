@@ -1,6 +1,6 @@
 # RustView as the system image viewer (concept)
 
-Status: **M1 implemented (0.6.30), M2 implemented (0.6.31), M3 implemented (0.6.32), M4-M6 open.** Both rounds of the user's decisions (2026-12-09) are worked in; no
+Status: **M1 implemented (0.6.30), M2 implemented (0.6.31), M3 implemented (0.6.32), M4 implemented (0.6.33), M5-M6 open.** Both rounds of the user's decisions (2026-12-09) are worked in; no
 open questions remain. Each further milestone starts after the user's go-ahead.
 
 **M1 as built** (`system/single_instance/`, `system/activation/`, `system/kwin/activate.rs`, `viewer/x11/active_window.rs`,
@@ -36,6 +36,20 @@ those orders, EXIF dates only for "Date Taken". Measured with the debug build on
 sorted in 8 ms, sorted by date modified in 14 ms, by date taken in 298 ms (warm cache), a page step from the key to the new
 tile below 1.5 ms. Not yet: paging in the fullscreen of a viewer tab, moving on after deleting the shown file (the tab closes
 as before), remembering the order across starts.
+
+**M4 as built** (core `library/file_operations/adopt.rs`; app `ui/adopt/`, `MultiviewInstance::member_adopted`,
+`ViewerTabManager::notify_media_adopted`): the tab toolbar of a tab whose panel medium is a file from outside shows Move to
+Library, Copy to Library and Already in the Library?; a medium of the library shows Show in Browse. The tab's context menu has
+the same entries. The folder picker is a menu of the root's tree (the same projection as Browse's "Copy to..."), the last
+target first ("Last Used", stored in `viewer.library_target`). The check, the transfer (`robust_move_file` or a copy), the
+record (`index_single_file`) and the thumbnail (`ExternalMediaCompleter::complete_candidates`, as the API's
+`regenerate-thumbnail`) run on a worker; a file of that name in the target asks Keep Both (a free name), Replace (the record
+keeps its id, rating and tags and is refreshed) or Cancel. Afterwards every tab that showed the loose medium shows the library
+medium with the picture or player it has, is named after the file, and its paging list pages to it; rating and tags unlock;
+Browse stays where it is (the tree's counts and a listed target folder update). Refused with a status line: an unknown format,
+a format switched off for the library, a running scan, unsaved edits (also a hint in the view). Already in the Library? hashes
+the file on a worker (only on the click) and looks it up in `media_by_hash`; a hit offers Show in Browse, which opens the
+medium's folder and selects it. Not yet: New Folder inside the picker (create it in the tree first).
 
 ## Goal
 

@@ -137,7 +137,10 @@ impl BridgeContextMenu {
             st.active_associated_apps.clone_from(&associated_apps);
         }
 
-        let menu = TabContextMenu::build_menu(tab, tab_idx, total_tabs, &tabs, &associated_apps, is_busy);
+        let mut menu = TabContextMenu::build_menu(tab, tab_idx, total_tabs, &tabs, &associated_apps, is_busy);
+        if let Some(media_id) = tab.single_media_id() {
+            menu.items.extend(crate::ui::adopt::tab_menu_items(tab_id, media_id));
+        }
         Self::open_custom_menu(window, state, tab_manager, menu, x, y + 10.0);
     }
 

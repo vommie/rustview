@@ -1,5 +1,6 @@
 slint::include_modules!();
 
+pub mod adopt;
 pub mod bridge;
 pub mod browse_folders;
 pub mod browse_window;

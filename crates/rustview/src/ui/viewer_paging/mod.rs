@@ -199,6 +199,19 @@ pub fn sync_toolbar(window: &MainWindow, active: Option<TabId>) {
     }
 }
 
+/// The file of medium `old` joined the library as `new` (`ui::adopt`): every list that has it pages to the library medium,
+/// a moved file at its new place (`moved_to`), and a tab that shows it keeps its position.
+pub fn adopted(old: MediaId, new: MediaId, moved_to: Option<&std::path::Path>) {
+    TABS.with(|tabs| {
+        for paging in tabs.borrow_mut().values_mut() {
+            paging.list.adopted(old, new, moved_to);
+            if paging.shown == old {
+                paging.shown = new;
+            }
+        }
+    });
+}
+
 /// Forgets the lists of tabs that are closed (`open` = the tabs there are now).
 pub fn retain(open: &[TabId]) {
     TABS.with(|tabs| tabs.borrow_mut().retain(|id, _| open.contains(id)));

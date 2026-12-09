@@ -8,6 +8,7 @@ use super::prefs;
 use super::teardown::teardown_videos;
 use rustview_core::library::models::{MediaId, MediaRecord};
 use rustview_core::settings::LogObscurer;
+use std::path::Path;
 
 impl MultiviewInstance {
     pub fn member_renamed(&mut self, id: MediaId, new_filename: &str) {
@@ -27,6 +28,41 @@ impl MultiviewInstance {
             filename = %LogObscurer::filename(new_filename),
             "[Multiview: Members] Member renamed"
         );
+    }
+
+    /// The file of member `old` joined the library as medium `new_id` at `path` ("Move to Library...", "Copy to Library..."):
+    /// its tiles show that medium from now on, with the picture or the running video they have (nothing is decoded again).
+    /// `identity` is the new file's identity for a later save of edits.
+    pub fn member_adopted(
+        &mut self,
+        old: MediaId,
+        new_id: MediaId,
+        path: &Path,
+        identity: Option<rustview_core::image_edit::conflict::FileIdentity>,
+    ) -> bool {
+        let filename = path
+            .file_name()
+            .map(|n| n.to_string_lossy().into_owned())
+            .unwrap_or_default();
+        let mut found = false;
+        for tile in self.tiles.iter_mut().filter(|t| t.media_id == old) {
+            tile.media_id = new_id;
+            tile.path = path.to_path_buf();
+            tile.filename.clone_from(&filename);
+            if let Some(source) = tile.source.as_mut() {
+                source.identity.clone_from(&identity);
+            }
+            found = true;
+        }
+        if found {
+            tracing::info!(
+                previous_media_id = old,
+                media_id = new_id,
+                "[Multiview: Members] A member joined the library; its tiles show the library medium"
+            );
+            self.bump();
+        }
+        found
     }
 
     /// A member `RustView` cannot show at all (a loose file of an unknown format): its tiles show `text` instead of starting a

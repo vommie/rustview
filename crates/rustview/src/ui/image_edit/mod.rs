@@ -1,7 +1,7 @@
 //! Saving edited pictures (the edits themselves live in `viewer::edit` and the Multiview): over the original, through the
 //! export dialog ("Save As"), and the question before closing views that hold unsaved pictures (`close_guard`).
 
-mod choice_dialog;
+pub mod choice_dialog;
 pub mod close_guard;
 mod export_dialog;
 pub mod export_plan;

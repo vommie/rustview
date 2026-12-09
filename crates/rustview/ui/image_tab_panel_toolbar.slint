@@ -24,6 +24,13 @@ export component ImageTabPanelToolbar inherits PanelToolbar {
     callback sort-direction-clicked();
     callback content-selected(int);
     callback split-clicked();
+    // The medium of the panels is a file outside the library (it can be moved or copied into it) or a medium of the library.
+    in property <bool> not-in-library: false;
+    in property <bool> in-library: false;
+    // 0 = Move to Library, 1 = Copy to Library; x and y are where its menu of target folders opens.
+    callback adopt-clicked(int, length, length);
+    callback find-in-library-clicked();
+    callback show-in-browse-clicked();
 
     toolbar-height: 26px;
 
@@ -102,6 +109,33 @@ export component ImageTabPanelToolbar inherits PanelToolbar {
     }
 
     if root.paging: ToolbarSeparator {}
+
+    // Into the library (docs/system_viewer.md, section 6)
+    if root.not-in-library: ToolbarButton {
+        icon: IconId.viewer-adopt-move;
+        tooltip: "Move to Library... (pick a folder of the library)";
+        clicked => { root.adopt-clicked(0, self.absolute-position.x, self.absolute-position.y + self.height); }
+    }
+
+    if root.not-in-library: ToolbarButton {
+        icon: IconId.viewer-adopt-copy;
+        tooltip: "Copy to Library... (pick a folder of the library; the file stays where it is)";
+        clicked => { root.adopt-clicked(1, self.absolute-position.x, self.absolute-position.y + self.height); }
+    }
+
+    if root.not-in-library: ToolbarButton {
+        icon: IconId.viewer-find-in-library;
+        tooltip: "Already in the library? (looks for a file with the same content)";
+        clicked => { root.find-in-library-clicked(); }
+    }
+
+    if root.in-library: ToolbarButton {
+        icon: IconId.viewer-show-in-browse;
+        tooltip: "Show in Browse (opens its folder and selects it)";
+        clicked => { root.show-in-browse-clicked(); }
+    }
+
+    if root.not-in-library || root.in-library: ToolbarSeparator {}
 
     // 3. Refresh Image Action Button (using standardized IconId.refresh)
     ToolbarButton {

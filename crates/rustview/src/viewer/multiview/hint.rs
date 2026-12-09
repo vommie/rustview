@@ -42,6 +42,12 @@ pub enum HintKind {
     LastFile,
     /// Paging skipped files of the list that are gone from the drive.
     FilesGone,
+    /// "Already in the library?" while the file is being compared.
+    LookingInLibrary,
+    /// "Already in the library?" found no file of the library with the same content.
+    NotInLibraryYet,
+    /// Moving or copying a picture with unsaved edits into the library.
+    SaveEditsFirst,
 }
 
 impl HintKind {
@@ -66,6 +72,9 @@ impl HintKind {
             Self::FirstFile => "This is the first file",
             Self::LastFile => "This is the last file",
             Self::FilesGone => "Skipped files that are gone",
+            Self::LookingInLibrary => "Looking for the same file in the library...",
+            Self::NotInLibraryYet => "The library has no file with the same content",
+            Self::SaveEditsFirst => "Save or discard the changes first",
         }
     }
 

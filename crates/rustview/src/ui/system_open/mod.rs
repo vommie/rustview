@@ -52,6 +52,7 @@ thread_local! {
 /// Starts taking requests (UI thread, once the bridge is ready); requests that came before are handled now.
 pub fn install(context: SystemOpenContext) {
     crate::ui::viewer_paging::bind(&context.window);
+    crate::ui::adopt::bind(&context.window);
     let context = Rc::new(context);
     CONTEXT.with(|slot| *slot.borrow_mut() = Some(context.clone()));
     inbox::install(move |request| handle(&context, request));

@@ -145,6 +145,9 @@ pub struct ViewerSettings {
     pub videos: ViewerVideoSettings,
     pub tabs: ViewerTabSettings,
     pub background_mode: String,
+    /// The folder a file from outside was moved or copied into last ("Move to Library...", "Copy to Library..."): the
+    /// first entry of the next target menu. Empty = none yet.
+    pub library_target: String,
 }
 
 impl Default for ViewerSettings {
@@ -154,6 +157,7 @@ impl Default for ViewerSettings {
             videos: ViewerVideoSettings::default(),
             tabs: ViewerTabSettings::default(),
             background_mode: DEFAULT_VIEWER_BACKGROUND_MODE.to_string(),
+            library_target: String::new(),
         }
     }
 }

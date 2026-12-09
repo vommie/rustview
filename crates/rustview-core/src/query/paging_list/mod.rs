@@ -204,6 +204,19 @@ impl PagingList {
         }
     }
 
+    /// The file of medium `old` joined the library as `new` ("Move to Library...", "Copy to Library..."): its entry pages to
+    /// the library medium from now on; a moved file also has its new path (`moved_to`). Returns whether an entry had it.
+    pub fn adopted(&mut self, old: MediaId, new: MediaId, moved_to: Option<&Path>) -> bool {
+        let Some(entry) = self.entries.iter_mut().find(|e| e.media_id == Some(old)) else {
+            return false;
+        };
+        entry.media_id = Some(new);
+        if let Some(path) = moved_to {
+            entry.path = path.to_path_buf();
+        }
+        true
+    }
+
     /// Takes the entries back after a worker filled in stats or dates, keeping sort and content.
     pub fn replace_entries(&mut self, entries: Vec<ListEntry>) {
         self.entries = entries;
@@ -295,7 +308,11 @@ mod tests {
         assert_eq!(names(&list), ["a.jpg", "c.png"]);
         assert_eq!(list.step(0, 5), Some(1));
         assert_eq!(list.step(1, -9), Some(0));
-        list.remove(Path::new("/d/a.jpg"));
+        assert!(list.adopted(7, 9, Some(Path::new("/lib/a.jpg"))));
+        assert_eq!(list.position_of_media(9), Some(0));
+        assert_eq!(list.position_of(Path::new("/lib/a.jpg")), Some(0));
+        assert!(!list.adopted(7, 10, None));
+        list.remove(Path::new("/lib/a.jpg"));
         assert_eq!(names(&list), ["c.png"]);
         assert_eq!(PagingList::default().step(0, 1), None);
     }

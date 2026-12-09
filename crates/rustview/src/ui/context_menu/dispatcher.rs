@@ -49,6 +49,13 @@ impl BridgeContextMenu {
                 return;
             }
 
+            // 0b. Into the library and back to Browse (the tab toolbar's menus and the tab's own menu)
+            if crate::ui::adopt::is_action(action_u64) {
+                st.write().active_tab_dialog_target = None;
+                crate::ui::adopt::menu_action(action_u64);
+                return;
+            }
+
             // 1. Favorites Action Handling (5000..6000)
             if (5000..6000).contains(&action_u64) {
                 let target_fav = st.write().active_favorite_target.take();

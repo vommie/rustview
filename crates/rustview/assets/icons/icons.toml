@@ -86,6 +86,10 @@ viewer_sort_type = { tabler = "category", doc = "Viewer tab toolbar: the files b
 viewer_sort_up = { tabler = "sort-ascending", doc = "Viewer tab toolbar: ascending order (a click turns it round)" }
 viewer_sort_down = { tabler = "sort-descending", doc = "Viewer tab toolbar: descending order (a click turns it round)" }
 viewer_split_tabs = { tabler = "arrows-split", doc = "Viewer tab toolbar: open each of the files opened together in its own tab" }
+viewer_adopt_move = { tabler = "library-plus", doc = "Move a file from outside into the library" }
+viewer_adopt_copy = { tabler = "copy-plus", doc = "Copy a file from outside into the library" }
+viewer_find_in_library = { tabler = "file-search", doc = "Look for a file with the same content in the library" }
+viewer_show_in_browse = { tabler = "folder-search", doc = "Show the medium in its folder in Browse" }
 app_window = { tabler = "app-window", doc = "External application / window" }
 
 # --- Context menu and dialog actions -----------------------------------------------------------------------------
