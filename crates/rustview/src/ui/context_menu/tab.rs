@@ -151,7 +151,8 @@ impl TabContextMenu {
         }
 
         // Section 2: Shared File Open Actions (Open, Open With..., Open in File Manager)
-        let target_file_exists = tab.file_path.is_file() && tab.file_path.metadata().is_ok_and(|m| m.len() > 0);
+        // From the record, never from the drive (building a menu does not probe files).
+        let target_file_exists = !tab.record.is_deleted;
 
         builder = builder.separator();
         builder = MediaContextMenu::append_file_open_entries(
@@ -163,7 +164,7 @@ impl TabContextMenu {
 
         // Section 3: Shared File Management Actions (Rename, Copy, Delete File / Remove from DB)
         let is_image = matches!(tab.record.media_type, MediaType::Image);
-        let is_deleted = tab.record.is_deleted || !tab.file_path.exists();
+        let is_deleted = tab.record.is_deleted;
 
         builder = builder.separator();
         builder = MediaContextMenu::append_file_management_entries(

@@ -32,7 +32,10 @@ export component SettingsCard inherits Rectangle {
             padding-left: 8px;
             padding-right: 8px;
 
+            // A wrapped text inside nested layouts is measured as one line unless its width is given, which made the card
+            // too low for its rows (the last one stuck out below the border).
             Text {
+                width: max(0px, root.width - 40px);
                 text: root.description;
                 font-size: 11px;
                 color: Theme.text-muted;

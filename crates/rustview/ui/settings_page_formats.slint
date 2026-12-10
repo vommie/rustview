@@ -159,11 +159,12 @@ export component SettingsPageFormats inherits VerticalLayout {
             text: root.hidden-notice;
         }
 
-        HorizontalLayout {
+        intro-row := HorizontalLayout {
             padding-left: 8px;
             padding-right: 8px;
 
             Text {
+                width: max(0px, intro-row.width - 16px);
                 text: root.intro;
                 font-size: 11px;
                 color: Theme.text-muted;

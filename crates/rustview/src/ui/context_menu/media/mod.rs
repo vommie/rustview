@@ -154,13 +154,9 @@ impl MediaContextMenu {
             (is_single_img, all_deleted, path, is_single && is_pending, fname, f_id)
         };
 
-        let target_file_exists = if is_single {
-            target_path_opt
-                .as_ref()
-                .is_some_and(|p| p.is_file() && p.metadata().is_ok_and(|m| m.len() > 0))
-        } else {
-            !all_selected_deleted
-        };
+        // Decided from the library's flags: building a menu never touches the drive (a file gone meanwhile is reported by
+        // the action that needs it).
+        let target_file_exists = !all_selected_deleted && (!is_single || target_path_opt.is_some());
 
         let associated_apps = match target_path_opt {
             Some(ref path) if target_file_exists => MediaOpenWith::discover_apps(state, path),

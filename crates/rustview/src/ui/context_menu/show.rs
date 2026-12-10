@@ -125,7 +125,7 @@ impl BridgeContextMenu {
         let tab = &tabs[tab_idx];
         let is_busy = BridgeMedia::is_system_busy(window, thumbnails, state);
 
-        let associated_apps = if tab.single_media_id().is_some() && tab.file_path.exists() {
+        let associated_apps = if tab.single_media_id().is_some() && !tab.record.is_deleted {
             DesktopIntegration::get_associated_apps(&tab.file_path)
         } else {
             Vec::new()

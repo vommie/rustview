@@ -113,47 +113,76 @@ impl DeleteFileDialogController {
         window: &MainWindow,
         followup: Option<&DeleteFollowup>,
     ) {
-        let count = media_ids.len();
-        let mut paths_to_delete = Vec::with_capacity(count);
-
+        let mut targets: Vec<(MediaId, Option<std::path::PathBuf>)> = Vec::with_capacity(media_ids.len());
         {
             let st = ctx.state.read();
             for &id in media_ids {
-                if let Some(item) = st.all_folder_media.find(id) {
-                    paths_to_delete.push(item.full_path());
+                let path = if let Some(item) = st.all_folder_media.find(id) {
+                    Some(item.full_path())
                 } else if let Ok(p) = ctx.library.resolve_media_path(id) {
-                    paths_to_delete.push(p);
-                } else if let Some(tab) = ctx.tab_manager.get_tab_by_media_id(id) {
-                    paths_to_delete.push(tab.file_path.clone());
-                }
+                    Some(p)
+                } else {
+                    ctx.tab_manager.get_tab_by_media_id(id).map(|tab| tab.file_path.clone())
+                };
+                targets.push((id, path));
             }
         }
 
         tracing::info!(
-            count,
+            count = media_ids.len(),
             to_trash,
             "[DeleteFileDialog: Execute] Deleting file(s) on disk and purging database records..."
         );
 
-        // 1. Physical Filesystem Deletion
-        for path in &paths_to_delete {
-            if path.exists() {
-                if to_trash {
-                    if let Err(e) = trash::delete(path) {
-                        tracing::warn!(path = %LogObscurer::path(path), error = %e, "Failed to move file to trash");
+        // 1. Physical Filesystem Deletion. A record goes only with its file: a file that could not be deleted keeps its
+        // record and its tiles, and the failure is named in the status line.
+        let mut deleted: Vec<MediaId> = Vec::with_capacity(targets.len());
+        let mut failures: Vec<String> = Vec::new();
+        for (id, path) in &targets {
+            let result = match path {
+                Some(path) if path.symlink_metadata().is_ok() => {
+                    if to_trash {
+                        trash::delete(path).map_err(|e| e.to_string())
+                    } else {
+                        std::fs::remove_file(path).map_err(|e| e.to_string())
                     }
-                } else {
-                    let _ = std::fs::remove_file(path);
+                }
+                _ => Ok(()),
+            };
+            match result {
+                Ok(()) => deleted.push(*id),
+                Err(e) => {
+                    let path = path.as_deref().unwrap_or_else(|| std::path::Path::new(""));
+                    tracing::warn!(
+                        media_id = id,
+                        to_trash,
+                        path = %LogObscurer::path(path),
+                        error = %LogObscurer::foreign_text(&e, Some(path)),
+                        "[DeleteFileDialog: Execute] The file could not be deleted; its record stays"
+                    );
+                    let name = path
+                        .file_name()
+                        .map(|n| n.to_string_lossy().into_owned())
+                        .unwrap_or_default();
+                    failures.push(format!("{name}: {e}"));
                 }
             }
         }
+        let count = deleted.len();
+        let media_ids = deleted.as_slice();
 
         // 2. Database Purge
-        let _ = ctx.library.file_operations().purge_media_from_db(media_ids);
+        if !media_ids.is_empty()
+            && let Err(e) = ctx.library.file_operations().purge_media_from_db(media_ids)
+        {
+            tracing::warn!(error = %e, "[DeleteFileDialog: Execute] The records could not be purged");
+        }
 
         // 3. The Multiview that asked for the deletion lets the tiles leave by its regular way (a playing player torn down
         // as an error tile under a visible window ended the application), then the viewers hear about it.
-        if let Some(followup) = followup {
+        if let Some(followup) = followup
+            && !media_ids.is_empty()
+        {
             followup(media_ids);
         }
         for &id in media_ids {
@@ -174,12 +203,28 @@ impl DeleteFileDialogController {
         } else {
             "Permanently deleted"
         };
-        let msg = if count == 1 {
-            format!("{verb} 1 file.")
-        } else {
-            format!("{verb} {count} files.")
-        };
-        StatusBarBridge::success(window, msg);
+        match failures.as_slice() {
+            [] => StatusBarBridge::success(
+                window,
+                if count == 1 {
+                    format!("{verb} 1 file.")
+                } else {
+                    format!("{verb} {count} files.")
+                },
+            ),
+            [one] => StatusBarBridge::error(
+                window,
+                format!("{verb} {count} of {}. Not deleted: {one}", targets.len()),
+            ),
+            [first, rest @ ..] => StatusBarBridge::error(
+                window,
+                format!(
+                    "{verb} {count} of {}. Not deleted: {first} (and {} more)",
+                    targets.len(),
+                    rest.len()
+                ),
+            ),
+        }
 
         BridgeViewerTabs::sync_ui(window, &ctx.tab_manager, &ctx.library, &ctx.settings, &ctx.state);
         BridgeMedia::reload(
