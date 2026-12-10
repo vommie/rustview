@@ -1512,7 +1512,8 @@ First usable version: the application skeleton grew into a working media browser
 ### Added
 - Initial commit of the project.
 
-[Unreleased]: https://github.com/vommie/rustview/compare/v0.6.29...HEAD
+[Unreleased]: https://github.com/vommie/rustview/compare/v0.6.38...HEAD
+[0.6.38]: https://github.com/vommie/rustview/compare/v0.6.29...v0.6.38
 [0.6.29]: https://github.com/vommie/rustview/compare/v0.6.28...v0.6.29
 [0.6.28]: https://github.com/vommie/rustview/compare/v0.6.25...v0.6.28
 [0.6.25]: https://github.com/vommie/rustview/compare/v0.6.23...v0.6.25
