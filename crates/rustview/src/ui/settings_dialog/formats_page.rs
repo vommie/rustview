@@ -32,8 +32,10 @@ pub(super) struct PageState {
     pub(super) assoc: Option<HashSet<MediaFormat>>,
     /// The associations are being read or written.
     pub(super) assoc_busy: bool,
-    /// Why reading or writing them failed ("" when it did not).
-    pub(super) assoc_error: String,
+    /// Why the desktop cannot use `RustView`'s own desktop entry ("" when it can): the column is off while there is one.
+    pub(super) assoc_problem: String,
+    /// The result of the last write, or why a read or write failed.
+    pub(super) assoc_report: Option<formats_assoc::Report>,
 }
 
 pub(super) type SharedState = Arc<Mutex<PageState>>;
@@ -157,7 +159,8 @@ impl FormatsPage {
             if !s.assoc_busy {
                 // The desktop may have changed them since: read again when the page is shown.
                 s.assoc = None;
-                s.assoc_error.clear();
+                s.assoc_problem.clear();
+                s.assoc_report = None;
             }
             s.filter.clear();
             s.counts = None;
@@ -213,18 +216,27 @@ impl FormatsPage {
     }
 
     pub(super) fn render(window: &SettingsWindow, state: &SharedState) {
-        let (switches, filter, counts, error) = {
+        let (switches, filter, counts, report) = {
             let s = state.lock();
             let switches = Switches {
                 mask: s.mask,
                 viewer: s.viewer,
                 assoc: s.assoc.clone(),
                 busy: s.assoc_busy,
+                problem: !s.assoc_problem.is_empty(),
             };
-            (switches, s.filter.clone(), s.counts.clone(), s.assoc_error.clone())
+            window.set_formats_assoc_notice(s.assoc_problem.as_str().into());
+            (switches, s.filter.clone(), s.counts.clone(), s.assoc_report.clone())
         };
-        window.set_formats_assoc_active(switches.assoc.is_some() && !switches.busy);
-        window.set_formats_assoc_notice(error.into());
+        window.set_formats_assoc_active(switches.assoc.is_some() && !switches.busy && !switches.problem);
+        let report = report.unwrap_or(formats_assoc::Report {
+            ok: true,
+            text: String::new(),
+            kind: -1,
+        });
+        window.set_formats_assoc_report(report.text.into());
+        window.set_formats_assoc_report_ok(report.ok);
+        window.set_formats_assoc_report_kind(report.kind);
         let rows = PageRows::build(&switches, &filter, counts.as_deref());
         window.set_format_image_rows(ModelRc::new(VecModel::from(rows.images)));
         window.set_format_video_rows(ModelRc::new(VecModel::from(rows.videos)));
@@ -250,6 +262,8 @@ struct Switches {
     viewer: FormatMask,
     assoc: Option<HashSet<MediaFormat>>,
     busy: bool,
+    /// The desktop cannot use `RustView`'s desktop entry.
+    problem: bool,
 }
 
 impl Switches {
@@ -267,6 +281,12 @@ impl Switches {
         }
         if self.assoc.is_none() {
             return (false, "Reading the default applications...".to_owned());
+        }
+        if self.problem {
+            return (
+                false,
+                "The desktop cannot use RustView's desktop entry (see the note above)".to_owned(),
+            );
         }
         if self.assoc(format) {
             (true, format!("RustView is the default application of {name} files"))

@@ -5362,6 +5362,7 @@ dependencies = [
  "wayland-backend",
  "wayland-client",
  "wayland-protocols",
+ "which 8.0.6",
  "x11-dl",
  "x11rb",
  "zbus",

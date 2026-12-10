@@ -15,6 +15,15 @@ The entries before 0.3.82 were reconstructed from the git history (first to last
 
 - The installed RustView shows up on the desktop again (application menu, Open With, file associations): since 0.6.30 its
   desktop entry named a program that does not exist (`TryExec=rustview %F`), so Plasma hid the entry.
+- Settings > File Formats no longer shows a format as associated with RustView when the desktop ignores the association:
+  RustView checks its own desktop entry (installed, not hidden, its program found) and counts only default applications
+  whose entry the desktop can use. While its own entry is unusable the Assoc. column is off, a note says why, and nothing
+  is written.
+
+### Added
+
+- Settings > File Formats says after every change of the Assoc. column what took effect, read back from the files: how
+  many formats RustView is now the default of, and which formats another list of the system keeps.
 
 ## [0.6.35] - 2026-12-10
 

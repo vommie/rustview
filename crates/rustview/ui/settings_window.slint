@@ -141,6 +141,9 @@ export component SettingsWindow inherits Window {
     in-out property <bool> auto-detect-extensionless: true;
     in property <string> formats-assoc-notice;
     in property <bool> formats-assoc-active;
+    in property <string> formats-assoc-report;
+    in property <bool> formats-assoc-report-ok;
+    in property <int> formats-assoc-report-kind;
     callback format-toggled(string, int, bool);
     callback formats-set-all(int, int, bool);
     callback formats-filter-edited(string);
@@ -666,6 +669,9 @@ export component SettingsWindow inherits Window {
                             auto-detect-extensionless <=> root.auto-detect-extensionless;
                             assoc-notice: root.formats-assoc-notice;
                             assoc-active: root.formats-assoc-active;
+                            assoc-report: root.formats-assoc-report;
+                            assoc-report-ok: root.formats-assoc-report-ok;
+                            assoc-report-kind: root.formats-assoc-report-kind;
                             format-toggled(id, column, enabled) => { root.mark-edited(); root.format-toggled(id, column, enabled); }
                             set-all(kind, column, enabled) => { root.mark-edited(); root.formats-set-all(kind, column, enabled); }
                             filter-edited(text) => { root.formats-filter-edited(text); }

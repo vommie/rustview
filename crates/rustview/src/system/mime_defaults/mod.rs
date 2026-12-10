@@ -7,13 +7,16 @@
 //! comes back and otherwise the desktop decides. Read when the page is shown, written only on Save. No crate covers this:
 //! `xdg-utils` reads only and is GPL-3.0-or-later, `handlr` is a program.
 
+pub mod entry;
 mod lists;
 
+use entry::EntryProblem;
 use ini::Ini;
 use rustview_core::media::MediaFormat;
 use rustview_core::media::desktop_mime::format_mime_types;
 use rustview_core::util::app_identity::APP_ID;
-use std::collections::HashSet;
+use std::cell::RefCell;
+use std::collections::{HashMap, HashSet};
 use std::io;
 use std::path::{Path, PathBuf};
 
@@ -77,16 +80,35 @@ impl Env {
         files
     }
 
-    /// Whether the desktop entry `id` is installed (`RustView`'s own always is: it is running).
-    fn installed(&self, id: &str) -> bool {
-        if id == desktop_id() {
-            return true;
-        }
-        let relative = id.replace('-', "/");
+    fn data_folders(&self) -> Vec<PathBuf> {
         std::iter::once(&self.data_home)
             .chain(&self.data_dirs)
-            .map(|d| d.join("applications"))
-            .any(|apps| apps.join(id).is_file() || apps.join(&relative).is_file())
+            .cloned()
+            .collect()
+    }
+
+    /// The file of `RustView`'s own desktop entry, or why the desktop cannot use it (with the file when there is one).
+    pub fn own_entry(&self) -> Result<PathBuf, (Option<PathBuf>, EntryProblem)> {
+        let path = entry::locate(&desktop_id(), &self.data_folders()).ok_or((None, EntryProblem::Missing))?;
+        entry::check_file(&path).map_err(|problem| (Some(path.clone()), problem))?;
+        Ok(path)
+    }
+}
+
+/// Answers "is desktop entry `id` installed and usable" once per id (a read asks for the same few ids many times).
+struct Installed<'a> {
+    env: &'a Env,
+    known: RefCell<HashMap<String, bool>>,
+}
+
+impl Installed<'_> {
+    fn ask(&self, id: &str) -> bool {
+        if let Some(&known) = self.known.borrow().get(id) {
+            return known;
+        }
+        let usable = entry::locate(id, &self.env.data_folders()).is_some_and(|path| entry::check_file(&path).is_ok());
+        self.known.borrow_mut().insert(id.to_owned(), usable);
+        usable
     }
 }
 
@@ -98,11 +120,16 @@ fn read_lists(env: &Env) -> Vec<Ini> {
         .collect()
 }
 
-/// The formats of `formats` whose every MIME type has `RustView` as its effective default.
+/// The formats of `formats` whose every MIME type has `RustView` as its effective default (none while `RustView`'s own entry
+/// cannot be used: the desktop then skips it, whatever the lists say).
 pub fn defaults_among(env: &Env, formats: &[MediaFormat]) -> HashSet<MediaFormat> {
     let lists = read_lists(env);
     let own = desktop_id();
-    let installed = |id: &str| env.installed(id);
+    let cache = Installed {
+        env,
+        known: RefCell::new(HashMap::new()),
+    };
+    let installed = |id: &str| cache.ask(id);
     formats
         .iter()
         .copied()
@@ -193,7 +220,15 @@ pub fn refresh_desktop_cache() {
 mod tests {
     use super::*;
 
+    const ENTRY: &str = "[Desktop Entry]\nType=Application\nExec=app %F\n";
+
     fn env(root: &Path) -> Env {
+        std::fs::create_dir_all(root.join("usr/applications")).expect("mkdir");
+        std::fs::write(
+            root.join("usr/applications").join(desktop_id()),
+            "[Desktop Entry]\nType=Application\nExec=rustview %F\n",
+        )
+        .expect("own entry");
         Env {
             config_home: root.join("config"),
             config_dirs: vec![root.join("etc")],
@@ -208,7 +243,7 @@ mod tests {
         let dir = tempfile::tempdir().expect("dir");
         let env = env(dir.path());
         std::fs::create_dir_all(dir.path().join("usr/applications")).expect("mkdir");
-        std::fs::write(dir.path().join("usr/applications/org.kde.gwenview.desktop"), "").expect("entry");
+        std::fs::write(dir.path().join("usr/applications/org.kde.gwenview.desktop"), ENTRY).expect("entry");
         std::fs::write(
             dir.path().join("usr/applications/kde-mimeapps.list"),
             "[Default Applications]\nimage/png=org.kde.gwenview.desktop;\nimage/jpeg=org.kde.gwenview.desktop;\n",
@@ -238,7 +273,7 @@ mod tests {
         let kde = dir.path().join("config/kde-mimeapps.list");
         std::fs::write(&kde, "[Default Applications]\nimage/png=gimp.desktop;\n").expect("kde list");
         std::fs::create_dir_all(dir.path().join("data/applications")).expect("mkdir");
-        std::fs::write(dir.path().join("data/applications/gimp.desktop"), "").expect("entry");
+        std::fs::write(dir.path().join("data/applications/gimp.desktop"), ENTRY).expect("entry");
         let png = MediaFormat::from_path(Path::new("a.png"));
 
         write(&env, &[png], &[]).expect("on");
@@ -254,5 +289,30 @@ mod tests {
                 .expect("read")
                 .contains("image/png=gimp.desktop;")
         );
+    }
+
+    #[test]
+    fn nothing_is_associated_while_the_own_entry_is_hidden() {
+        let dir = tempfile::tempdir().expect("dir");
+        let env = env(dir.path());
+        let png = MediaFormat::from_path(Path::new("a.png"));
+        write(&env, &[png], &[]).expect("on");
+        assert_eq!(defaults_among(&env, &[png]), HashSet::from([png]));
+        assert!(env.own_entry().is_ok());
+
+        let own = dir.path().join("usr/applications").join(desktop_id());
+        std::fs::write(
+            &own,
+            "[Desktop Entry]\nType=Application\nExec=rustview %F\nTryExec=rustview %F\n",
+        )
+        .expect("broken");
+        assert!(
+            defaults_among(&env, &[png]).is_empty(),
+            "the desktop skips a hidden entry"
+        );
+        assert!(matches!(env.own_entry(), Err((Some(_), EntryProblem::TryExec(_)))));
+
+        std::fs::remove_file(&own).expect("remove");
+        assert!(matches!(env.own_entry(), Err((None, EntryProblem::Missing))));
     }
 }

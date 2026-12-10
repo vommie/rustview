@@ -64,7 +64,12 @@ RustView first in `[Default Applications]` and `[Added Associations]` of `$XDG_C
 the write is atomic, the file as it was before RustView's first change is kept as `*.list.rustview-backup`, then
 `kbuildsycoca6` rebuilds KDE's cache. A format counts as associated when all its MIME types (the table's type and
 shared-mime-info's names for it) have RustView as default. No crate fits (`xdg-utils` reads only and is GPL-3.0-or-later,
-`handlr` is a program), so the spec's order is domain glue on `rust-ini`.
+`handlr` is a program), so the spec's order is domain glue on `rust-ini`. Since 0.6.36 "installed" means usable, as the
+desktop sees it (`system/mime_defaults/entry.rs`: the entry exists, is an application, is not `Hidden` and its `TryExec`
+names a program), and RustView's own entry is checked the same way first: while the desktop cannot use it (not installed,
+or hidden like 0.6.30 to 0.6.35 by `TryExec=rustview %F`) the column is off with a note saying why and a click writes
+nothing. After every write the files are read again and the card of the formats says what took effect and what did not
+(green when all did, a warning naming the formats another list keeps).
 
 **M6 as built** (core `ViewerSystemSettings`, `library/file_place.rs`, `startup_clock::{expect_viewer_open, picture_shown}`;
 app `ui/system_open/{tabs,outside_folder,reclassify}.rs`, `ui/system_toast/` + `ui/system_toast.slint`,

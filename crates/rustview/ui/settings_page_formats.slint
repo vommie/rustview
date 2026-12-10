@@ -3,6 +3,7 @@ import { Theme } from "styles.slint";
 import { SettingsCard } from "settings_card.slint";
 import { SearchField } from "search_field.slint";
 import { InlineNotice } from "inline_notice.slint";
+import { IconId } from "icons.slint";
 import { SettingsFormatRow, FormatRowView, UnsupportedFormatView, FormatColumns } from "settings_format_row.slint";
 import { TooltipArea } from "tooltips.slint";
 import { ToolbarButton } from "toolbar_button.slint";
@@ -140,8 +141,13 @@ export component SettingsPageFormats inherits VerticalLayout {
     in-out property <string> filter-text;
     in-out property <bool> auto-detect-extensionless: true;
 
-    /// Reading or writing the default applications failed; "" hides the notice.
+    /// Why the desktop cannot use RustView's desktop entry; "" hides the notice.
     in property <string> assoc-notice;
+    /// The result of the last change of the Assoc. column, read back from the files; "" hides it.
+    in property <string> assoc-report;
+    in property <bool> assoc-report-ok;
+    /// The card of the report: 0 = images, 1 = videos, -1 = both.
+    in property <int> assoc-report-kind: -1;
     /// The Assoc. column can be used (the associations are read and no write runs).
     in property <bool> assoc-active;
 
@@ -194,6 +200,12 @@ export component SettingsPageFormats inherits VerticalLayout {
             text: root.assoc-notice;
         }
 
+        if root.assoc-report != "" && (root.assoc-report-kind == 0 || root.assoc-report-kind == -1) : InlineNotice {
+            icon: root.assoc-report-ok ? IconId.status-ok : IconId.status-warning;
+            color: root.assoc-report-ok ? Theme.status-ok : Theme.accent;
+            text: root.assoc-report;
+        }
+
         FormatColumnHeads {
             has-rows: root.image-formats.length > 0;
             assoc-active: root.assoc-active;
@@ -233,6 +245,12 @@ export component SettingsPageFormats inherits VerticalLayout {
 
         if root.assoc-notice != "" : InlineNotice {
             text: root.assoc-notice;
+        }
+
+        if root.assoc-report != "" && (root.assoc-report-kind == 1 || root.assoc-report-kind == -1) : InlineNotice {
+            icon: root.assoc-report-ok ? IconId.status-ok : IconId.status-warning;
+            color: root.assoc-report-ok ? Theme.status-ok : Theme.accent;
+            text: root.assoc-report;
         }
 
         FormatColumnHeads {
