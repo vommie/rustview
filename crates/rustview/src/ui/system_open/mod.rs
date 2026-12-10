@@ -85,14 +85,17 @@ fn handle(context: &SystemOpenContext, request: Request) {
         "[SystemViewer] Opening files handed in from outside"
     );
     let library = context.library.clone();
-    let root = context.settings.get().general.root_folder;
+    let (root, viewer) = {
+        let settings = context.settings.get();
+        (settings.general.root_folder, settings.formats.viewer_mask())
+    };
     let paths = request.paths;
     let spawned = std::thread::Builder::new().name("system-open".into()).spawn(move || {
         let mask = FormatPolicy::mask();
         let classified: Vec<(PathBuf, Opened)> = paths
             .into_iter()
             .map(|path| {
-                let opened = match opened_path::classify(&library, root.as_deref(), mask, &path) {
+                let opened = match opened_path::classify(&library, root.as_deref(), mask, viewer, &path) {
                     OpenedPath::NotInLibrary(reason) => open_loose(&path, reason),
                     other => Opened::Library(other),
                 };
@@ -261,6 +264,7 @@ pub fn reason_text(reason: NotInLibrary) -> &'static str {
         NotInLibrary::OutsideRoot => "The file is outside your library folder",
         NotInLibrary::FormatSwitchedOff => "This format is switched off for the library (Settings > File Formats)",
         NotInLibrary::NotSupported => "RustView does not support this format",
+        NotInLibrary::ViewerSwitchedOff => "Viewing this format from outside is switched off (Settings > File Formats)",
     }
 }
 

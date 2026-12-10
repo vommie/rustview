@@ -157,6 +157,7 @@ impl SettingsStore {
 
         // Formats: canonical ids in table order, without duplicates or ids no format has
         settings.formats.disabled_formats = settings.formats.format_mask().disabled_ids();
+        settings.formats.viewer_disabled_formats = settings.formats.viewer_mask().disabled_ids();
 
         // Appearance sanitization
         settings.appearance.default_thumbnail_size = settings

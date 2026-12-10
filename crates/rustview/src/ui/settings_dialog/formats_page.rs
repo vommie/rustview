@@ -1,15 +1,19 @@
 //! Settings > File Formats: builds the rows of the page and keeps the switches the user is editing.
 //!
-//! The switches work on a copy of the policy (`PageState::mask`), which the window applies a moment after each edit
-//! (every change of the Settings window applies at once). The numbers of indexed files per format are read from the library on a worker thread when the page
+//! Three switches per format (`docs/system_viewer.md` section 10): Library and Viewer work on copies of the settings
+//! (`PageState::mask`, `PageState::viewer`), which the window applies a moment after each edit (every change of the
+//! Settings window applies at once); Assoc. is the system's default application, read when the page is shown and written
+//! at once on a click (`formats_assoc.rs`). Assoc. on switches the viewer on, viewer off switches Assoc. off. The numbers of indexed files per format are read from the library on a worker thread when the page
 //! is opened (database only, never the drive).
 
+use super::formats_assoc;
 use crate::ui::models::format_count_with_locale;
 use crate::ui::{FormatRowView, SettingsWindow, UnsupportedFormatView};
 use parking_lot::Mutex;
+use rustview_core::media::desktop_mime::format_mime_types;
 use rustview_core::media::{FormatMask, MediaFormat, MediaType, UNSUPPORTED_FORMATS, catalog};
 use slint::{ComponentHandle, ModelRc, SharedString, VecModel};
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 
 /// Reads how many active records each format owns (set by the owner of the library).
@@ -18,14 +22,25 @@ pub type FormatCounter = Arc<dyn Fn() -> HashMap<MediaFormat, u64> + Send + Sync
 type FormatCounts = HashMap<MediaFormat, u64>;
 
 #[derive(Default)]
-struct PageState {
+pub(super) struct PageState {
     mask: FormatMask,
+    viewer: FormatMask,
     filter: String,
     counts: Option<Arc<FormatCounts>>,
     counting: bool,
+    /// The formats whose default application is `RustView` (`None` until read).
+    pub(super) assoc: Option<HashSet<MediaFormat>>,
+    /// The associations are being read or written.
+    pub(super) assoc_busy: bool,
+    /// Why reading or writing them failed ("" when it did not).
+    pub(super) assoc_error: String,
 }
 
-type SharedState = Arc<Mutex<PageState>>;
+pub(super) type SharedState = Arc<Mutex<PageState>>;
+
+/// Which switch of a row: the column of the page.
+const LIBRARY: i32 = 0;
+const VIEWER: i32 = 1;
 
 #[derive(Default)]
 pub struct FormatsPage {
@@ -42,29 +57,23 @@ impl FormatsPage {
     pub fn install(&self, window: &SettingsWindow) {
         let weak = window.as_weak();
         let state = self.state.clone();
-        window.on_format_toggled(move |id, enabled| {
+        window.on_format_toggled(move |id, column, enabled| {
             if let (Some(format), Some(w)) = (MediaFormat::from_id(&id), weak.upgrade()) {
-                {
-                    let mut s = state.lock();
-                    s.mask = s.mask.with(format, enabled);
-                }
-                Self::render(&w, &state);
+                Self::switch(&w, &state, &[format], column, enabled);
             }
         });
 
         let weak = window.as_weak();
         let state = self.state.clone();
-        window.on_formats_set_all(move |kind, enabled| {
+        window.on_formats_set_all(move |kind, column, enabled| {
             let Some(w) = weak.upgrade() else { return };
             let media_type = if kind == 0 { MediaType::Image } else { MediaType::Video };
-            {
-                // "All on / all off" applies to what the search shows, so a filtered list can be switched at once.
-                let mut s = state.lock();
-                for entry in catalog(media_type, &s.filter) {
-                    s.mask = s.mask.with(entry.spec.format, enabled);
-                }
-            }
-            Self::render(&w, &state);
+            // "All on / all off" applies to what the search shows, so a filtered list can be switched at once.
+            let shown: Vec<MediaFormat> = {
+                let s = state.lock();
+                catalog(media_type, &s.filter).iter().map(|e| e.spec.format).collect()
+            };
+            Self::switch(&w, &state, &shown, column, enabled);
         });
 
         let weak = window.as_weak();
@@ -79,7 +88,57 @@ impl FormatsPage {
         let weak = window.as_weak();
         let state = self.state.clone();
         let counter = self.counter.lock().clone();
-        window.on_formats_page_shown(move || Self::start_counting(&weak, &state, counter.clone()));
+        window.on_formats_page_shown(move || {
+            Self::start_counting(&weak, &state, counter.clone());
+            formats_assoc::read(&weak, &state);
+        });
+    }
+
+    /// Switches `column` of `formats` to `enabled`, with the coupling of Viewer and Assoc.
+    fn switch(window: &SettingsWindow, state: &SharedState, formats: &[MediaFormat], column: i32, enabled: bool) {
+        let (on, off) = {
+            let mut s = state.lock();
+            let assoc = s.assoc.clone().unwrap_or_default();
+            match column {
+                LIBRARY => {
+                    s.mask = formats.iter().fold(s.mask, |m, &f| m.with(f, enabled));
+                    (Vec::new(), Vec::new())
+                }
+                VIEWER => {
+                    s.viewer = formats.iter().fold(s.viewer, |m, &f| m.with(f, enabled));
+                    let dropped = if enabled {
+                        Vec::new()
+                    } else {
+                        formats.iter().copied().filter(|f| assoc.contains(f)).collect()
+                    };
+                    (Vec::new(), dropped)
+                }
+                _ if s.assoc.is_none() || s.assoc_busy => return,
+                _ if enabled => {
+                    s.viewer = formats.iter().fold(s.viewer, |m, &f| m.with(f, true));
+                    let added = formats
+                        .iter()
+                        .copied()
+                        .filter(|f| !assoc.contains(f) && !format_mime_types(*f).is_empty())
+                        .collect();
+                    (added, Vec::new())
+                }
+                _ => (
+                    Vec::new(),
+                    formats.iter().copied().filter(|f| assoc.contains(f)).collect(),
+                ),
+            }
+        };
+        tracing::info!(
+            column,
+            enabled,
+            formats = formats.len(),
+            assoc_on = on.len(),
+            assoc_off = off.len(),
+            "[Settings: Formats] A switch column changed"
+        );
+        formats_assoc::write(&window.as_weak(), state, on, off);
+        Self::render(window, state);
     }
 
     /// Narrows the page to `text` (a search hit of the Settings window: the name of a format).
@@ -90,10 +149,16 @@ impl FormatsPage {
     }
 
     /// Loads the saved policy into the page (called every time the dialog is shown, so unsaved edits are dropped).
-    pub fn populate(&self, window: &SettingsWindow, saved: FormatMask) {
+    pub fn populate(&self, window: &SettingsWindow, saved: FormatMask, viewer: FormatMask) {
         {
             let mut s = self.state.lock();
             s.mask = saved;
+            s.viewer = viewer;
+            if !s.assoc_busy {
+                // The desktop may have changed them since: read again when the page is shown.
+                s.assoc = None;
+                s.assoc_error.clear();
+            }
             s.filter.clear();
             s.counts = None;
         }
@@ -101,12 +166,18 @@ impl FormatsPage {
         Self::render(window, &self.state);
         if window.get_active_category() == 4 {
             Self::start_counting(&window.as_weak(), &self.state, self.counter.lock().clone());
+            formats_assoc::read(&window.as_weak(), &self.state);
         }
     }
 
     /// The formats the user has switched off, as stored in the settings.
     pub fn disabled_ids(&self) -> Vec<String> {
         self.state.lock().mask.disabled_ids()
+    }
+
+    /// The formats the user does not open from outside, as stored in the settings.
+    pub fn viewer_disabled_ids(&self) -> Vec<String> {
+        self.state.lock().viewer.disabled_ids()
     }
 
     /// Reads the counts on a worker thread; the page shows them as soon as they are in.
@@ -141,12 +212,20 @@ impl FormatsPage {
         }
     }
 
-    fn render(window: &SettingsWindow, state: &SharedState) {
-        let (mask, filter, counts) = {
+    pub(super) fn render(window: &SettingsWindow, state: &SharedState) {
+        let (switches, filter, counts, error) = {
             let s = state.lock();
-            (s.mask, s.filter.clone(), s.counts.clone())
+            let switches = Switches {
+                mask: s.mask,
+                viewer: s.viewer,
+                assoc: s.assoc.clone(),
+                busy: s.assoc_busy,
+            };
+            (switches, s.filter.clone(), s.counts.clone(), s.assoc_error.clone())
         };
-        let rows = PageRows::build(mask, &filter, counts.as_deref());
+        window.set_formats_assoc_active(switches.assoc.is_some() && !switches.busy);
+        window.set_formats_assoc_notice(error.into());
+        let rows = PageRows::build(&switches, &filter, counts.as_deref());
         window.set_format_image_rows(ModelRc::new(VecModel::from(rows.images)));
         window.set_format_video_rows(ModelRc::new(VecModel::from(rows.videos)));
         window.set_formats_image_summary(rows.image_summary.into());
@@ -165,6 +244,38 @@ impl FormatsPage {
     }
 }
 
+/// The three switches of every format.
+struct Switches {
+    mask: FormatMask,
+    viewer: FormatMask,
+    assoc: Option<HashSet<MediaFormat>>,
+    busy: bool,
+}
+
+impl Switches {
+    fn assoc(&self, format: MediaFormat) -> bool {
+        self.assoc.as_ref().is_some_and(|a| a.contains(&format))
+    }
+
+    /// Whether the Assoc. switch of `format` can be used, and its tooltip.
+    fn assoc_cell(&self, format: MediaFormat, name: &str) -> (bool, String) {
+        if format_mime_types(format).is_empty() {
+            return (false, format!("Desktops do not know {name} files by a MIME type"));
+        }
+        if self.busy {
+            return (false, "Writing the default applications...".to_owned());
+        }
+        if self.assoc.is_none() {
+            return (false, "Reading the default applications...".to_owned());
+        }
+        if self.assoc(format) {
+            (true, format!("RustView is the default application of {name} files"))
+        } else {
+            (true, format!("Make RustView the default application of {name} files"))
+        }
+    }
+}
+
 /// Everything the page shows, computed from the policy, the search and the counts.
 struct PageRows {
     images: Vec<FormatRowView>,
@@ -176,9 +287,10 @@ struct PageRows {
 }
 
 impl PageRows {
-    fn build(mask: FormatMask, filter: &str, counts: Option<&FormatCounts>) -> Self {
-        let images = Self::rows(MediaType::Image, mask, filter, counts);
-        let videos = Self::rows(MediaType::Video, mask, filter, counts);
+    fn build(switches: &Switches, filter: &str, counts: Option<&FormatCounts>) -> Self {
+        let mask = switches.mask;
+        let images = Self::rows(MediaType::Image, switches, filter, counts);
+        let videos = Self::rows(MediaType::Video, switches, filter, counts);
         let (image_on, image_total) = Self::totals(MediaType::Image, mask);
         let (video_on, video_total) = Self::totals(MediaType::Video, mask);
 
@@ -197,8 +309,8 @@ impl PageRows {
         Self {
             images,
             videos,
-            image_summary: format!("{image_on} of {image_total} on"),
-            video_summary: format!("{video_on} of {video_total} on"),
+            image_summary: Self::summary(MediaType::Image, switches, image_on, image_total),
+            video_summary: Self::summary(MediaType::Video, switches, video_on, video_total),
             intro: format!(
                 "{} of {} formats are on.",
                 image_on + video_on,
@@ -208,17 +320,30 @@ impl PageRows {
         }
     }
 
+    fn summary(kind: MediaType, switches: &Switches, on: usize, total: usize) -> String {
+        let all = catalog(kind, "");
+        let viewer = all.iter().filter(|e| switches.viewer.is_enabled(e.spec.format)).count();
+        let text = format!("{on} of {total} in the library, {viewer} open from outside");
+        if switches.assoc.is_none() {
+            return text;
+        }
+        let assoc = all.iter().filter(|e| switches.assoc(e.spec.format)).count();
+        format!("{text}, RustView is the default of {assoc}")
+    }
+
     fn totals(kind: MediaType, mask: FormatMask) -> (usize, usize) {
         let all = catalog(kind, "");
         (all.iter().filter(|e| mask.is_enabled(e.spec.format)).count(), all.len())
     }
 
-    fn rows(kind: MediaType, mask: FormatMask, filter: &str, counts: Option<&FormatCounts>) -> Vec<FormatRowView> {
+    fn rows(kind: MediaType, switches: &Switches, filter: &str, counts: Option<&FormatCounts>) -> Vec<FormatRowView> {
+        let mask = switches.mask;
         catalog(kind, filter)
             .into_iter()
             .map(|entry| {
                 let spec = entry.spec;
                 let enabled = mask.is_enabled(spec.format);
+                let (assoc_enabled, assoc_tip) = switches.assoc_cell(spec.format, spec.name);
                 let indexed = counts.map_or(0, |c| c.get(&spec.format).copied().unwrap_or(0));
                 let count_text = match indexed {
                     0 => String::new(),
@@ -247,6 +372,10 @@ impl PageRows {
                         SharedString::new()
                     },
                     enabled,
+                    viewer: switches.viewer.is_enabled(spec.format),
+                    assoc: switches.assoc(spec.format),
+                    assoc_enabled,
+                    assoc_tip: assoc_tip.into(),
                 }
             })
             .collect()

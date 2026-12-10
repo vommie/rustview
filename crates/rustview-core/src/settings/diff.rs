@@ -605,6 +605,23 @@ impl SettingsDiff {
             ));
         }
 
+        if old.formats.viewer_mask() != new.formats.viewer_mask() {
+            let changes_to = old.formats.viewer_mask().changes_to(new.formats.viewer_mask());
+            changes.push(format!(
+                "Formats: viewer on {:?}, viewer off {:?}",
+                changes_to
+                    .iter()
+                    .filter(|(_, on)| *on)
+                    .map(|(f, _)| f.spec().id)
+                    .collect::<Vec<_>>(),
+                changes_to
+                    .iter()
+                    .filter(|(_, on)| !*on)
+                    .map(|(f, _)| f.spec().id)
+                    .collect::<Vec<_>>()
+            ));
+        }
+
         if self.formats_policy_changed {
             let changes_to = old.formats.format_mask().changes_to(new.formats.format_mask());
             let named = |on: bool| {

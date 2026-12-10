@@ -58,6 +58,7 @@ signal-hook.workspace = true
 freedesktop-desktop-entry.workspace = true
 freedesktop-icons.workspace = true
 rust-ini.workspace = true
+atomic-write-file.workspace = true
 x11rb.workspace = true
 x11-dl.workspace = true
 glow.workspace = true

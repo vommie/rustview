@@ -148,6 +148,9 @@ pub struct FormatsSettings {
     /// Stable ids (`FormatSpec::id`) of the formats the user switched off. Empty (the default) means every known format
     /// is on, so formats added by a later version are on as well. Their indexed records stay in the library.
     pub disabled_formats: Vec<String>,
+    /// Stable ids of the formats `RustView` does not open when the system hands it a file of them (double click, Open With,
+    /// command line): such a file shows "Viewing this format from outside is switched off". Empty (the default) = all open.
+    pub viewer_disabled_formats: Vec<String>,
 }
 
 impl Default for FormatsSettings {
@@ -155,6 +158,7 @@ impl Default for FormatsSettings {
         Self {
             auto_detect_extensionless_media: DEFAULT_AUTO_DETECT_EXTENSIONLESS_MEDIA,
             disabled_formats: Vec::new(),
+            viewer_disabled_formats: Vec::new(),
         }
     }
 }
@@ -163,6 +167,11 @@ impl FormatsSettings {
     /// The disabled formats as a policy mask.
     pub fn format_mask(&self) -> FormatMask {
         FormatMask::from_disabled_ids(&self.disabled_formats)
+    }
+
+    /// The formats `RustView` opens from outside, as a mask.
+    pub fn viewer_mask(&self) -> FormatMask {
+        FormatMask::from_disabled_ids(&self.viewer_disabled_formats)
     }
 }
 

@@ -3,17 +3,15 @@ import { Theme } from "styles.slint";
 import { SettingsCard } from "settings_card.slint";
 import { SearchField } from "search_field.slint";
 import { InlineNotice } from "inline_notice.slint";
-import { SettingsFormatRow, FormatRowView, UnsupportedFormatView } from "settings_format_row.slint";
+import { SettingsFormatRow, FormatRowView, UnsupportedFormatView, FormatColumns } from "settings_format_row.slint";
+import { TooltipArea } from "tooltips.slint";
+import { ToolbarButton } from "toolbar_button.slint";
 import { SettingItem } from "settings_item.slint";
 
-/// The header of an Images / Videos card: title, how many formats are on, and the all on / all off buttons.
+/// The header of an Images / Videos card: title and how many formats are on.
 component FormatSectionHeader inherits HorizontalLayout {
     in property <string> title;
     in property <string> summary;
-    in property <bool> has-rows: true;
-
-    callback all-on();
-    callback all-off();
 
     spacing: 8px;
 
@@ -30,18 +28,95 @@ component FormatSectionHeader inherits HorizontalLayout {
         color: Theme.text-muted;
         vertical-alignment: center;
         horizontal-stretch: 1;
+        overflow: elide;
+    }
+}
+
+/// The head of one switch column: its short title (the tooltip explains it) and the all on / all off buttons.
+component FormatColumnHead inherits VerticalLayout {
+    in property <string> title;
+    in property <string> tip;
+    in property <string> noun;
+    in property <bool> has-rows: true;
+    in property <bool> active: true;
+
+    callback all(bool /* on */);
+
+    width: FormatColumns.width;
+    spacing: 3px;
+
+    TooltipArea {
+        height: 16px;
+        text: root.tip;
+
+        Text {
+            text: root.title;
+            font-size: 11px;
+            font-weight: 700;
+            color: Theme.text-muted;
+            horizontal-alignment: center;
+            vertical-alignment: center;
+        }
     }
 
-    Button {
-        text: "All on";
-        enabled: root.has-rows;
-        clicked => { root.all-on(); }
+    HorizontalLayout {
+        spacing: 4px;
+
+        ToolbarButton {
+            text: "On";
+            button-width: 26px;
+            font-size: 10px;
+            tooltip: "All on: " + root.noun + " for every format shown";
+            is-enabled: root.has-rows && root.active;
+            clicked => { root.all(true); }
+        }
+
+        ToolbarButton {
+            text: "Off";
+            button-width: 26px;
+            font-size: 10px;
+            tooltip: "All off: " + root.noun + " for every format shown";
+            is-enabled: root.has-rows && root.active;
+            clicked => { root.all(false); }
+        }
+    }
+}
+
+/// The column heads of a card, in the columns of the rows' switches.
+component FormatColumnHeads inherits HorizontalLayout {
+    in property <bool> has-rows: true;
+    in property <bool> assoc-active: true;
+
+    /// column: 0 = Library, 1 = Viewer, 2 = Assoc.
+    callback all(int /* column */, bool /* on */);
+
+    padding-left: 4px;
+    spacing: FormatColumns.spacing;
+    alignment: start;
+
+    FormatColumnHead {
+        title: "Library";
+        tip: "Library: files of the format are scanned, listed and searched. Off hides its indexed files and deletes nothing.";
+        noun: "the library";
+        has-rows: root.has-rows;
+        all(on) => { root.all(0, on); }
     }
 
-    Button {
-        text: "All off";
-        enabled: root.has-rows;
-        clicked => { root.all-off(); }
+    FormatColumnHead {
+        title: "Viewer";
+        tip: "Viewer: RustView opens files of the format that the system hands it (double click, Open With, the command line). Off shows \"Viewing this format from outside is switched off\" instead.";
+        noun: "opening from outside";
+        has-rows: root.has-rows;
+        all(on) => { root.all(1, on); }
+    }
+
+    FormatColumnHead {
+        title: "Assoc.";
+        tip: "Assoc.: RustView is the system's default application of the format (written to mimeapps.list at once). On also switches the viewer on; off gives the choice back to the desktop.";
+        noun: "RustView as the default application";
+        has-rows: root.has-rows;
+        active: root.assoc-active;
+        all(on) => { root.all(2, on); }
     }
 }
 
@@ -65,9 +140,15 @@ export component SettingsPageFormats inherits VerticalLayout {
     in-out property <string> filter-text;
     in-out property <bool> auto-detect-extensionless: true;
 
-    callback format-toggled(string /* id */, bool /* enabled */);
+    /// Reading or writing the default applications failed; "" hides the notice.
+    in property <string> assoc-notice;
+    /// The Assoc. column can be used (the associations are read and no write runs).
+    in property <bool> assoc-active;
+
+    /// column: 0 = Library, 1 = Viewer, 2 = Assoc.
+    callback format-toggled(string /* id */, int /* column */, bool /* enabled */);
     /// kind: 0 = images, 1 = videos.
-    callback set-all(int /* kind */, bool /* enabled */);
+    callback set-all(int /* kind */, int /* column */, bool /* enabled */);
     callback filter-edited(string /* text */);
 
     SettingsCard {
@@ -106,9 +187,16 @@ export component SettingsPageFormats inherits VerticalLayout {
         FormatSectionHeader {
             title: "Images";
             summary: root.image-summary;
+        }
+
+        if root.assoc-notice != "" : InlineNotice {
+            text: root.assoc-notice;
+        }
+
+        FormatColumnHeads {
             has-rows: root.image-formats.length > 0;
-            all-on => { root.set-all(0, true); }
-            all-off => { root.set-all(0, false); }
+            assoc-active: root.assoc-active;
+            all(column, on) => { root.set-all(0, column, on); }
         }
 
         for row in root.image-formats : VerticalLayout {
@@ -120,7 +208,7 @@ export component SettingsPageFormats inherits VerticalLayout {
 
             SettingsFormatRow {
                 item: row;
-                toggled(enabled) => { root.format-toggled(row.id, enabled); }
+                toggled(column, enabled) => { root.format-toggled(row.id, column, enabled); }
             }
         }
 
@@ -140,9 +228,16 @@ export component SettingsPageFormats inherits VerticalLayout {
         FormatSectionHeader {
             title: "Videos";
             summary: root.video-summary;
+        }
+
+        if root.assoc-notice != "" : InlineNotice {
+            text: root.assoc-notice;
+        }
+
+        FormatColumnHeads {
             has-rows: root.video-formats.length > 0;
-            all-on => { root.set-all(1, true); }
-            all-off => { root.set-all(1, false); }
+            assoc-active: root.assoc-active;
+            all(column, on) => { root.set-all(1, column, on); }
         }
 
         for row in root.video-formats : VerticalLayout {
@@ -154,7 +249,7 @@ export component SettingsPageFormats inherits VerticalLayout {
 
             SettingsFormatRow {
                 item: row;
-                toggled(enabled) => { root.format-toggled(row.id, enabled); }
+                toggled(column, enabled) => { root.format-toggled(row.id, column, enabled); }
             }
         }
 

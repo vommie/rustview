@@ -11,6 +11,7 @@ pub mod file_handler;
 pub mod fs_access;
 pub mod kwin;
 pub mod log_settings;
+pub mod mime_defaults;
 pub mod renderer;
 pub mod single_instance;
 pub mod termination;

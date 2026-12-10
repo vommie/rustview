@@ -1,6 +1,6 @@
 # RustView as the system image viewer (concept)
 
-Status: **M1 implemented (0.6.30), M2 implemented (0.6.31), M3 implemented (0.6.32), M4 implemented (0.6.33), M5-M6 open.** Both rounds of the user's decisions (2026-12-09) are worked in; no
+Status: **M1 implemented (0.6.30), M2 implemented (0.6.31), M3 implemented (0.6.32), M4 implemented (0.6.33), M5 implemented (0.6.34), M6 open.** Both rounds of the user's decisions (2026-12-09) are worked in; no
 open questions remain. Each further milestone starts after the user's go-ahead.
 
 **M1 as built** (`system/single_instance/`, `system/activation/`, `system/kwin/activate.rs`, `viewer/x11/active_window.rs`,
@@ -50,6 +50,21 @@ Browse stays where it is (the tree's counts and a listed target folder update). 
 a format switched off for the library, a running scan, unsaved edits (also a hint in the view). Already in the Library? hashes
 the file on a worker (only on the click) and looks it up in `media_by_hash`; a hit offers Show in Browse, which opens the
 medium's folder and selects it. Not yet: New Folder inside the picker (create it in the tree first).
+
+**M5 as built** (core `FormatsSettings::viewer_disabled_formats`, `desktop_mime::format_mime_types`,
+`NotInLibrary::ViewerSwitchedOff`; app `system/mime_defaults/`, `ui/settings_dialog/formats_assoc.rs`): Settings > File
+Formats has three switch columns per format, Library, Viewer and Assoc., with a head per column (short title, tooltip, all on
+and all off buttons for the formats the search shows). The row still switches the library. Viewer off makes a file of the
+format handed in from outside a tab with the error tile "Viewing this format from outside is switched off" (case G, checked
+before the library is asked, inside the root as outside). Assoc. is read on a worker when the page is shown, in the spec's
+order (`$XDG_CONFIG_HOME`, `$XDG_CONFIG_DIRS`, `$XDG_DATA_HOME/applications`, `$XDG_DATA_DIRS/applications`, each with the
+desktop's `kde-mimeapps.list` first; the first default whose desktop entry is installed wins), and a click writes at once:
+RustView first in `[Default Applications]` and `[Added Associations]` of `$XDG_CONFIG_HOME/mimeapps.list` (and of the user's
+`kde-mimeapps.list` where that names a default, since it wins), off removes only RustView's entries; every other line stays,
+the write is atomic, the file as it was before RustView's first change is kept as `*.list.rustview-backup`, then
+`kbuildsycoca6` rebuilds KDE's cache. A format counts as associated when all its MIME types (the table's type and
+shared-mime-info's names for it) have RustView as default. No crate fits (`xdg-utils` reads only and is GPL-3.0-or-later,
+`handlr` is a program), so the spec's order is domain glue on `rust-ini`.
 
 ## Goal
 

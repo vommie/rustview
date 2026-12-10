@@ -9,6 +9,17 @@ The entries before 0.3.82 were reconstructed from the git history (first to last
 
 ## [Unreleased]
 
+## [0.6.34] - 2026-12-10
+
+### Added
+
+- Settings > File Formats has three switches per format: Library (as before), Viewer and Assoc. Viewer decides whether
+  RustView opens files of the format handed to it from outside (a double click, Open With, the command line); a file of a
+  format switched off there shows "Viewing this format from outside is switched off". Assoc. makes RustView the system's
+  default application of the format, at once (it shows up in Plasma's Default Applications); switching it off removes only
+  RustView's own entries and gives the choice back to the desktop. Each column has All on and All off buttons for the formats
+  shown. Assoc. on also switches the viewer on, viewer off also switches Assoc. off.
+
 ## [0.6.33] - 2026-12-10
 
 ### Added

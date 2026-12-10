@@ -2,6 +2,7 @@ mod ab_repeat_card;
 mod apply;
 mod confirmations;
 mod debug_page;
+mod formats_assoc;
 mod formats_page;
 mod hotkeys_page;
 mod image_edit_page;
@@ -291,7 +292,8 @@ impl SettingsDialogController {
         window.set_preview_quality(i32::from(settings.performance.preview_quality));
 
         // Formats properties
-        ctx.formats.populate(window, settings.formats.format_mask());
+        ctx.formats
+            .populate(window, settings.formats.format_mask(), settings.formats.viewer_mask());
         ctx.hotkeys.populate(settings);
         window.set_auto_detect_extensionless(settings.formats.auto_detect_extensionless_media);
 

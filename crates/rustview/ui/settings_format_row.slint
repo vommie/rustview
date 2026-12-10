@@ -1,6 +1,13 @@
 import { Theme } from "styles.slint";
 import { ToggleSwitch } from "toggle_switch.slint";
 import { ResetArrow } from "settings_item.slint";
+import { TooltipArea } from "tooltips.slint";
+
+/// The switch columns of the page: their width, shared by the column header and the rows.
+export global FormatColumns {
+    out property <length> width: 56px;
+    out property <length> spacing: 4px;
+}
 
 /// One format on the File Formats settings page (built by `settings/formats_page.rs`).
 export struct FormatRowView {
@@ -16,7 +23,16 @@ export struct FormatRowView {
     count-is-hidden: bool,
     /// Heading of the group this row opens ("" for the other rows of the group).
     group-title: string,
+    /// Library: the format is scanned and listed.
     enabled: bool,
+    /// Viewer: `RustView` opens files of the format handed in from outside.
+    viewer: bool,
+    /// Assoc.: `RustView` is the system's default application of the format.
+    assoc: bool,
+    /// The Assoc. switch can be used (the association is read and no write runs, and desktops know the format by a type).
+    assoc-enabled: bool,
+    /// Tooltip of the Assoc. switch.
+    assoc-tip: string,
 }
 
 /// A format RustView cannot show, with the reason.
@@ -25,12 +41,30 @@ export struct UnsupportedFormatView {
     text: string,
 }
 
-/// A format with its switch, extensions, decoder and how many indexed files it owns. The whole row switches it
-/// (mouse, or space/enter while it has the focus).
+/// One switch cell of a row: the switch centered in its column, its own click and tooltip (on top of the row's click).
+component FormatSwitchCell inherits TooltipArea {
+    in property <bool> checked;
+    in property <bool> active: true;
+
+    width: FormatColumns.width;
+    cursor: root.active ? MouseCursor.pointer : MouseCursor.default;
+    at-pointer: true;
+
+    ToggleSwitch {
+        x: (parent.width - self.width) / 2;
+        y: (parent.height - self.height) / 2;
+        checked: root.checked;
+        enabled: root.active;
+    }
+}
+
+/// A format with its three switches (Library, Viewer, Assoc.), extensions, decoder and how many indexed files it owns. The
+/// row itself switches the library (mouse, or space/enter while it has the focus); the Viewer and Assoc. cells switch theirs.
 export component SettingsFormatRow inherits Rectangle {
     in property <FormatRowView> item;
 
-    callback toggled(bool /* enabled */);
+    /// column: 0 = Library, 1 = Viewer, 2 = Assoc.
+    callback toggled(int /* column */, bool /* enabled */);
 
     background: area.has-hover ? Theme.surface-hover : transparent;
     border-radius: 4px;
@@ -41,7 +75,7 @@ export component SettingsFormatRow inherits Rectangle {
         mouse-cursor: MouseCursor.pointer;
         clicked => {
             keys.focus();
-            root.toggled(!root.item.enabled);
+            root.toggled(0, !root.item.enabled);
         }
     }
 
@@ -50,7 +84,7 @@ export component SettingsFormatRow inherits Rectangle {
         height: 0px;
         key-pressed(event) => {
             if event.text == " " || event.text == "\n" {
-                root.toggled(!root.item.enabled);
+                root.toggled(0, !root.item.enabled);
                 return accept;
             }
             return reject;
@@ -58,18 +92,43 @@ export component SettingsFormatRow inherits Rectangle {
     }
 
     content := HorizontalLayout {
-        padding-left: 8px;
+        padding-left: 4px;
         padding-right: 0px;
         padding-top: 6px;
         padding-bottom: 6px;
         spacing: 12px;
 
-        VerticalLayout {
-            alignment: center;
+        HorizontalLayout {
+            spacing: FormatColumns.spacing;
 
-            ToggleSwitch {
-                checked: root.item.enabled;
-                has-focus: keys.has-focus;
+            Rectangle {
+                width: FormatColumns.width;
+
+                ToggleSwitch {
+                    x: (parent.width - self.width) / 2;
+                    y: (parent.height - self.height) / 2;
+                    checked: root.item.enabled;
+                    has-focus: keys.has-focus;
+                }
+            }
+
+            FormatSwitchCell {
+                checked: root.item.viewer;
+                text: root.item.viewer
+                    ? "RustView opens " + root.item.name + " files that the system hands it"
+                    : "RustView does not open " + root.item.name + " files from outside";
+                clicked => { root.toggled(1, !root.item.viewer); }
+            }
+
+            FormatSwitchCell {
+                checked: root.item.assoc;
+                active: root.item.assoc-enabled;
+                text: root.item.assoc-tip;
+                clicked => {
+                    if root.item.assoc-enabled {
+                        root.toggled(2, !root.item.assoc);
+                    }
+                }
             }
         }
 
@@ -151,9 +210,12 @@ export component SettingsFormatRow inherits Rectangle {
             alignment: center;
 
             ResetArrow {
-                changed: !root.item.enabled;
-                default-text: "On";
-                reset => { root.toggled(true); }
+                changed: !root.item.enabled || !root.item.viewer;
+                default-text: "Library and Viewer on";
+                reset => {
+                    root.toggled(0, true);
+                    root.toggled(1, true);
+                }
             }
         }
     }

@@ -104,11 +104,17 @@ impl LooseMedium {
         })
     }
 
-    /// The text of the error tile a tab shows instead of the picture (a format `RustView` cannot show), `None` when the
-    /// file is shown.
+    /// The text of the error tile a tab shows instead of the picture (a format `RustView` cannot show, or one it does not
+    /// open from outside), `None` when the file is shown.
     pub fn failure(&self) -> Option<String> {
-        (self.reason == NotInLibrary::NotSupported)
-            .then(|| format!("Not supported\nRustView cannot show {}", self.record.filename))
+        match self.reason {
+            NotInLibrary::NotSupported => Some(format!("Not supported\nRustView cannot show {}", self.record.filename)),
+            NotInLibrary::ViewerSwitchedOff => Some(format!(
+                "Viewing this format from outside is switched off\nSwitch it on in Settings > File Formats > Viewer to see {}",
+                self.record.filename
+            )),
+            _ => None,
+        }
     }
 }
 

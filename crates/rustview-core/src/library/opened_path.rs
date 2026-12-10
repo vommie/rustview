@@ -47,10 +47,19 @@ pub enum NotInLibrary {
     FormatSwitchedOff,
     /// `RustView` does not know the format.
     NotSupported,
+    /// The format's "Viewer" switch is off (Settings > File Formats): `RustView` does not open such files from outside.
+    ViewerSwitchedOff,
 }
 
 /// Classifies `path` (absolute) against the library and the canonical `root`; indexes a new file below the root.
-pub fn classify(library: &Library, root: Option<&Path>, mask: FormatMask, path: &Path) -> OpenedPath {
+/// `viewer` = the formats `RustView` opens from outside.
+pub fn classify(
+    library: &Library,
+    root: Option<&Path>,
+    mask: FormatMask,
+    viewer: FormatMask,
+    path: &Path,
+) -> OpenedPath {
     let metadata = match std::fs::metadata(path) {
         Ok(metadata) => metadata,
         Err(e) => return OpenedPath::Unreadable(e.to_string()),
@@ -68,7 +77,7 @@ pub fn classify(library: &Library, root: Option<&Path>, mask: FormatMask, path: 
             Ok(OpenedPath::FolderOutsideRoot)
         }
     } else {
-        file(library, &canonical, root.as_deref(), below_root, mask)
+        file(library, &canonical, root.as_deref(), below_root, (mask, viewer))
     };
     result.unwrap_or_else(|e| OpenedPath::Unreadable(e.to_string()))
 }
@@ -96,11 +105,14 @@ fn file(
     canonical: &Path,
     root: Option<&Path>,
     below_root: bool,
-    mask: FormatMask,
+    (mask, viewer): (FormatMask, FormatMask),
 ) -> Result<OpenedPath, LibraryError> {
     let format = MediaFormat::from_path(canonical);
     if format == MediaFormat::Unknown {
         return Ok(OpenedPath::NotInLibrary(NotInLibrary::NotSupported));
+    }
+    if !viewer.is_enabled(format) {
+        return Ok(OpenedPath::NotInLibrary(NotInLibrary::ViewerSwitchedOff));
     }
     if root.is_none() {
         return Ok(OpenedPath::NotInLibrary(NotInLibrary::NoRoot));
@@ -180,36 +192,47 @@ mod tests {
         let OpenedPath::Medium {
             media_id,
             indexed: true,
-        } = classify(&library, root, mask, &new_file)
+        } = classify(&library, root, mask, FormatMask::default(), &new_file)
         else {
             panic!("a new file below the root is indexed");
         };
         assert_eq!(
-            classify(&library, root, mask, &new_file),
+            classify(&library, root, mask, FormatMask::default(), &new_file),
             OpenedPath::Medium {
                 media_id,
                 indexed: false
             }
         );
         assert!(matches!(
-            classify(&library, root, mask, &sub),
+            classify(&library, root, mask, FormatMask::default(), &sub),
             OpenedPath::Folder { registered: false, .. }
         ));
         assert_eq!(
-            classify(&library, root, mask, &outside.join("far.png")),
+            classify(&library, root, mask, FormatMask::default(), &outside.join("far.png")),
             OpenedPath::NotInLibrary(NotInLibrary::OutsideRoot)
         );
         assert_eq!(
-            classify(&library, None, mask, &outside.join("far.png")),
+            classify(&library, None, mask, FormatMask::default(), &outside.join("far.png")),
             OpenedPath::NotInLibrary(NotInLibrary::NoRoot)
         );
         assert_eq!(
-            classify(&library, root, mask, &sub.join("notes.xyz")),
+            classify(&library, root, mask, FormatMask::default(), &sub.join("notes.xyz")),
             OpenedPath::NotInLibrary(NotInLibrary::NotSupported)
         );
-        assert_eq!(classify(&library, root, mask, &outside), OpenedPath::FolderOutsideRoot);
+        assert_eq!(
+            classify(&library, root, mask, FormatMask::default(), &outside),
+            OpenedPath::FolderOutsideRoot
+        );
+        // Case G: the format's Viewer switch is off, inside the root as outside.
+        let no_png = FormatMask::default().with(MediaFormat::from_path(&new_file), false);
+        for path in [new_file.clone(), outside.join("far.png")] {
+            assert_eq!(
+                classify(&library, root, mask, no_png, &path),
+                OpenedPath::NotInLibrary(NotInLibrary::ViewerSwitchedOff)
+            );
+        }
         assert!(matches!(
-            classify(&library, root, mask, &sub.join("gone.png")),
+            classify(&library, root, mask, FormatMask::default(), &sub.join("gone.png")),
             OpenedPath::Unreadable(_)
         ));
     }
@@ -227,7 +250,13 @@ mod tests {
         let link = disk.path().join("link.png");
         std::os::unix::fs::symlink(&file, &link).expect("symlink");
         assert!(matches!(
-            classify(&library, Some(&root), FormatPolicy::mask(), &link),
+            classify(
+                &library,
+                Some(&root),
+                FormatPolicy::mask(),
+                FormatMask::default(),
+                &link
+            ),
             OpenedPath::Medium { indexed: true, .. }
         ));
     }

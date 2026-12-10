@@ -152,6 +152,7 @@ impl SettingsDialogController {
         // Save Formats Parameters
         current.formats.auto_detect_extensionless_media = w.get_auto_detect_extensionless();
         current.formats.disabled_formats = formats_page_save.disabled_ids();
+        current.formats.viewer_disabled_formats = formats_page_save.viewer_disabled_ids();
         hotkeys_page_save.save(&mut current);
 
         // Save Viewer Parameters

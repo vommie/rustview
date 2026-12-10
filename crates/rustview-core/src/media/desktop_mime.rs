@@ -3,7 +3,7 @@
 //! `inode/directory`. Listing a type only offers `RustView` in "Open With"; it never makes it the default application. A policy
 //! test (`crates/rustview/tests/desktop_entry_policy.rs`) keeps the desktop file equal to [`desktop_mime_types`].
 
-use super::FORMAT_SPECS;
+use super::{FORMAT_SPECS, MediaFormat};
 
 /// Folders: `RustView` is offered for them in "Open With" (they open in Browse), never set as their default.
 pub const DIRECTORY_MIME: &str = "inode/directory";
@@ -24,18 +24,18 @@ const UNKNOWN_TO_SHARED_MIME_INFO: [&str; 11] = [
 ];
 
 /// The names shared-mime-info gives formats of the table that the table names otherwise (its alias, or a type of its own), and
-/// the more specific types of a family the table names once (the portable anymap formats).
-const SHARED_MIME_INFO_NAMES: [&str; 10] = [
-    "image/heif",
-    "image/qoi",
-    "image/vnd.ms-dds",
-    "image/x-icon",
-    "image/x-portable-bitmap",
-    "image/x-portable-graymap",
-    "image/x-portable-pixmap",
-    "video/dv",
-    "video/matroska",
-    "video/vnd.avi",
+/// the more specific types of a family the table names once (the portable anymap formats): (the table's type, the name).
+const SHARED_MIME_INFO_NAMES: [(&str, &str); 10] = [
+    ("image/heic", "image/heif"),
+    ("image/x-qoi", "image/qoi"),
+    ("image/vnd-ms.dds", "image/vnd.ms-dds"),
+    ("image/vnd.microsoft.icon", "image/x-icon"),
+    ("image/x-portable-anymap", "image/x-portable-bitmap"),
+    ("image/x-portable-anymap", "image/x-portable-graymap"),
+    ("image/x-portable-anymap", "image/x-portable-pixmap"),
+    ("video/x-dv", "video/dv"),
+    ("video/x-matroska", "video/matroska"),
+    ("video/x-msvideo", "video/vnd.avi"),
 ];
 
 /// The types of the `MimeType=` line, sorted and without duplicates.
@@ -43,14 +43,32 @@ pub fn desktop_mime_types() -> Vec<&'static str> {
     let mut types: Vec<&'static str> = FORMAT_SPECS
         .iter()
         .filter(|spec| spec.media_type.is_some())
-        .map(|spec| spec.mime)
-        .filter(|mime| !UNKNOWN_TO_SHARED_MIME_INFO.contains(mime))
-        .chain(SHARED_MIME_INFO_NAMES)
+        .flat_map(|spec| format_mime_types(spec.format))
         .chain([DIRECTORY_MIME])
         .collect();
     types.sort_unstable();
     types.dedup();
     types
+}
+
+/// The MIME types a file manager may hand in for files of `format` (its type when shared-mime-info knows it, and the names
+/// shared-mime-info uses for it): what a default application is set for. Empty = no desktop knows the format by a type.
+pub fn format_mime_types(format: MediaFormat) -> Vec<&'static str> {
+    let Some(spec) = FORMAT_SPECS
+        .iter()
+        .find(|spec| spec.format == format && spec.media_type.is_some())
+    else {
+        return Vec::new();
+    };
+    let own = Some(spec.mime).filter(|mime| !UNKNOWN_TO_SHARED_MIME_INFO.contains(mime));
+    own.into_iter()
+        .chain(
+            SHARED_MIME_INFO_NAMES
+                .iter()
+                .filter(|(table, _)| *table == spec.mime)
+                .map(|(_, name)| *name),
+        )
+        .collect()
 }
 
 /// The value of the `MimeType=` key: every type followed by `;`.
@@ -87,6 +105,25 @@ mod tests {
         sorted.dedup();
         assert_eq!(sorted, types);
         assert!(desktop_mime_line().ends_with(';'));
+    }
+
+    #[test]
+    fn a_format_has_its_type_and_the_names_of_shared_mime_info() {
+        assert_eq!(
+            format_mime_types(MediaFormat::from_path(std::path::Path::new("a.jpg"))),
+            ["image/jpeg"]
+        );
+        assert_eq!(
+            format_mime_types(MediaFormat::from_path(std::path::Path::new("a.qoi"))),
+            ["image/qoi"]
+        );
+        let heic = format_mime_types(MediaFormat::from_path(std::path::Path::new("a.heic")));
+        assert!(heic.contains(&"image/heic") && heic.contains(&"image/heif"));
+        assert_eq!(format_mime_types(MediaFormat::Unknown), Vec::<&str>::new());
+        let table: Vec<&str> = FORMAT_SPECS.iter().map(|spec| spec.mime).collect();
+        for (mime, _) in SHARED_MIME_INFO_NAMES {
+            assert!(table.contains(&mime), "{mime} is no longer in FORMAT_SPECS");
+        }
     }
 
     /// Where shared-mime-info is installed, every listed type is one of its types or aliases.

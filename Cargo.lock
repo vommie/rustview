@@ -5313,11 +5313,12 @@ checksum = "cf54715a573b99ac80df0bc206da022bcd442c974952c7b9720069370852e21f"
 
 [[package]]
 name = "rustview"
-version = "0.6.33"
+version = "0.6.34"
 dependencies = [
  "arboard",
  "ashpd",
  "async-io",
+ "atomic-write-file",
  "az",
  "base64",
  "chrono",
@@ -5368,7 +5369,7 @@ dependencies = [
 
 [[package]]
 name = "rustview-core"
-version = "0.6.33"
+version = "0.6.34"
 dependencies = [
  "alphanumeric-sort",
  "atomic-write-file",

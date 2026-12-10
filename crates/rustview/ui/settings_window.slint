@@ -139,8 +139,10 @@ export component SettingsWindow inherits Window {
     in property <[UnsupportedFormatView]> format-unsupported;
     in-out property <string> formats-filter-text;
     in-out property <bool> auto-detect-extensionless: true;
-    callback format-toggled(string, bool);
-    callback formats-set-all(int, bool);
+    in property <string> formats-assoc-notice;
+    in property <bool> formats-assoc-active;
+    callback format-toggled(string, int, bool);
+    callback formats-set-all(int, int, bool);
     callback formats-filter-edited(string);
     callback formats-page-shown();
     // Settings > Debug was opened (true) or left (false): its live values run only while it is shown.
@@ -652,8 +654,10 @@ export component SettingsWindow inherits Window {
                             unsupported: root.format-unsupported;
                             filter-text <=> root.formats-filter-text;
                             auto-detect-extensionless <=> root.auto-detect-extensionless;
-                            format-toggled(id, enabled) => { root.mark-edited(); root.format-toggled(id, enabled); }
-                            set-all(kind, enabled) => { root.mark-edited(); root.formats-set-all(kind, enabled); }
+                            assoc-notice: root.formats-assoc-notice;
+                            assoc-active: root.formats-assoc-active;
+                            format-toggled(id, column, enabled) => { root.mark-edited(); root.format-toggled(id, column, enabled); }
+                            set-all(kind, column, enabled) => { root.mark-edited(); root.formats-set-all(kind, column, enabled); }
                             filter-edited(text) => { root.formats-filter-edited(text); }
                         }
 
