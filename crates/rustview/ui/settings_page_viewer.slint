@@ -21,6 +21,11 @@ export component SettingsPageViewer inherits VerticalLayout {
     in-out property <int> system-confirm-file-count: 5;
     in property <int> confirm-file-count-min: 2;
     in property <int> confirm-file-count-max: 500;
+    in-out property <bool> system-preload: true;
+    in-out property <int> system-preload-count: 10;
+    // MIN/MAX_VIEWER_SYSTEM_PRELOAD_COUNT of the settings schema.
+    in property <int> preload-count-min: 1;
+    in property <int> preload-count-max: 50;
     // 0 = the main window with the file's tab, 1 = the Multiview fullscreen.
     in-out property <int> system-cold-start-idx: 0;
     in-out property <bool> system-toast: true;
@@ -227,6 +232,29 @@ export component SettingsPageViewer inherits VerticalLayout {
             CheckBox {
                 text: "Say so when a file opens behind a dialog or the settings window";
                 checked <=> root.system-toast;
+            }
+        }
+
+        SettingItem {
+            key: "viewer.system.preload";
+            CheckBox {
+                text: "Preload the pictures around the shown one";
+                checked <=> root.system-preload;
+            }
+        }
+
+        SettingItem {
+            key: "viewer.system.preload_count";
+            SettingsOptionRow {
+                label: "Pictures to preload on each side";
+                tooltip: "Decoded after the shown picture is on screen, first in the direction you page in, then on the other side. The cache never takes more than a quarter of the RAM budget (Performance & Cache).";
+
+                SpinBox {
+                    enabled: root.system-preload;
+                    minimum: root.preload-count-min;
+                    maximum: root.preload-count-max;
+                    value <=> root.system-preload-count;
+                }
             }
         }
     }

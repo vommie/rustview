@@ -20,6 +20,11 @@ pub const THUMBNAIL_CACHE_PERCENT: u64 = 50;
 /// operating system already keeps the compressed thumbnails of everything seen recently.
 pub const AUTO_THUMBNAIL_CACHE_CAP_BYTES: u64 = 4 * 1024 * BYTES_PER_MB;
 pub const MIN_THUMBNAIL_CACHE_BYTES: u64 = 64 * BYTES_PER_MB;
+/// Share of the budget for the pictures a viewer tab decodes ahead (`viewer::precache`), with a floor and, when automatic,
+/// a cap (ten pictures on each side of a 4K display take about 520 MB).
+pub const PICTURE_CACHE_PERCENT: u64 = 25;
+pub const MIN_PICTURE_CACHE_BYTES: u64 = 64 * BYTES_PER_MB;
+pub const AUTO_PICTURE_CACHE_CAP_BYTES: u64 = 2 * 1024 * BYTES_PER_MB;
 /// A manual budget above this share of the usable RAM raises a warning.
 pub const WARN_TOTAL_PERCENT: u64 = 75;
 
@@ -98,6 +103,8 @@ pub struct MemoryPlan {
     pub automatic: bool,
     pub budget_bytes: u64,
     pub thumbnail_cache_bytes: u64,
+    /// The most the pre-cache of a paging viewer tab may hold.
+    pub picture_cache_bytes: u64,
     pub system: SystemMemory,
     pub warnings: Vec<MemoryWarning>,
 }
@@ -114,8 +121,10 @@ impl MemoryPlan {
         };
         let mut thumbnail_cache_bytes =
             percent_of(budget_bytes, THUMBNAIL_CACHE_PERCENT).max(MIN_THUMBNAIL_CACHE_BYTES);
+        let mut picture_cache_bytes = percent_of(budget_bytes, PICTURE_CACHE_PERCENT).max(MIN_PICTURE_CACHE_BYTES);
         if automatic {
             thumbnail_cache_bytes = thumbnail_cache_bytes.min(AUTO_THUMBNAIL_CACHE_CAP_BYTES);
+            picture_cache_bytes = picture_cache_bytes.min(AUTO_PICTURE_CACHE_CAP_BYTES);
         }
 
         let mut warnings = Vec::new();
@@ -140,6 +149,7 @@ impl MemoryPlan {
             automatic,
             budget_bytes,
             thumbnail_cache_bytes,
+            picture_cache_bytes,
             system,
             warnings,
         }
@@ -148,7 +158,7 @@ impl MemoryPlan {
     /// One line for the settings page and the log.
     pub fn summary(&self) -> String {
         format!(
-            "{} RAM detected ({} available). Budget {}{}; decoded thumbnails up to {}.",
+            "{} RAM detected ({} available). Budget {}{}; decoded thumbnails up to {}, preloaded pictures up to {}.",
             format_bytes(self.system.usable_total_bytes()),
             format_bytes(self.system.available_bytes),
             format_bytes(self.budget_bytes),
@@ -158,6 +168,7 @@ impl MemoryPlan {
                 ""
             },
             format_bytes(self.thumbnail_cache_bytes),
+            format_bytes(self.picture_cache_bytes),
         )
     }
 

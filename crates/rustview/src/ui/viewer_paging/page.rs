@@ -90,6 +90,7 @@ fn page_in(context: &SystemOpenContext, step: Step) -> bool {
             .filter_map(|p| list.get(p).cloned())
             .collect();
         paging.seq += 1;
+        paging.backward = backward;
         Some(Plan::Look(Request {
             tab_id,
             seq: paging.seq,
@@ -129,6 +130,7 @@ fn page_in(context: &SystemOpenContext, step: Step) -> bool {
         }
         return true;
     }
+    crate::viewer::precache::page_started();
     look(context.library.clone(), request);
     true
 }
@@ -200,7 +202,9 @@ fn resolve(
         } else {
             library.resolve_media_path(id).ok()
         }?;
-        return std::fs::metadata(&path).is_ok().then_some(id);
+        let metadata = std::fs::metadata(&path).ok()?;
+        crate::viewer::precache::validate(&path, &metadata);
+        return Some(id);
     }
     let reason = match opened_path::classify(library, root, FormatPolicy::mask(), viewer, &entry.path) {
         OpenedPath::Medium { media_id, indexed } => {
@@ -209,6 +213,9 @@ fn resolve(
                 indexed,
                 "[ViewerPaging] A file of the list is a medium of the library"
             );
+            if let Ok(metadata) = std::fs::metadata(&entry.path) {
+                crate::viewer::precache::validate(&entry.path, &metadata);
+            }
             return Some(media_id);
         }
         OpenedPath::NotInLibrary(reason) => reason,

@@ -33,11 +33,7 @@ export component ToolbarSelectButton inherits Rectangle {
     property <bool> btn-has-icon: (root.button-display-mode == 0 || root.button-display-mode == 2) && root.active-item.icon != IconId.none;
     property <bool> btn-has-text: (root.button-display-mode == 1 || root.button-display-mode == 2) && root.active-item.text != "";
 
-    width: root.button-width > 0px
-        ? root.button-width
-        : ((!root.btn-has-text && root.btn-has-icon)
-            ? 26px
-            : content-layout.preferred-width);
+    width: root.button-width > 0px ? root.button-width : content-layout.preferred-width;
     height: 24px;
     horizontal-stretch: 0;
     border-radius: 4px;
@@ -90,11 +86,12 @@ export component ToolbarSelectButton inherits Rectangle {
         Theme.text
     );
 
+    // The face says it opens a list: the choice, a thin divider and a chevron (RustDownload's `Select`).
     content-layout := HorizontalLayout {
         width: 100%;
         height: 100%;
-        padding-left: root.btn-has-text ? 6px : 2px;
-        padding-right: root.btn-has-text ? 6px : 2px;
+        padding-left: root.btn-has-text ? 6px : 4px;
+        padding-right: 2px;
         spacing: 3px;
         alignment: center;
 
@@ -112,6 +109,22 @@ export component ToolbarSelectButton inherits Rectangle {
             vertical-alignment: center;
             horizontal-alignment: center;
             overflow: elide;
+        }
+
+        VerticalLayout {
+            alignment: center;
+
+            Rectangle {
+                width: 1px;
+                height: 14px;
+                background: Theme.text-muted.transparentize(0.65);
+            }
+        }
+
+        IconSlot {
+            icon: IconId.chevron-down;
+            size: IconSize.md;
+            color: root.is-enabled ? Theme.text-muted : root.content-color;
         }
     }
 

@@ -166,6 +166,26 @@ fn viewer() -> Vec<Spec> {
             viewer.system.toast
         ),
         opt!(
+            "viewer.system.preload",
+            Viewer,
+            "Files Opened From the System",
+            "Preload the pictures around the shown one",
+            "Paging shows them at once. Decoded after the shown picture, first in the paging direction.",
+            "precache cache preload prefetch fast next previous memory",
+            Show::OnOff,
+            viewer.system.preload
+        ),
+        opt!(
+            "viewer.system.preload_count",
+            Viewer,
+            "Files Opened From the System",
+            "Pictures to preload on each side",
+            "More pictures take more memory, at most a quarter of the RAM budget.",
+            "precache cache preload prefetch count",
+            Show::Unit("pictures"),
+            viewer.system.preload_count
+        ),
+        opt!(
             "viewer.background_mode",
             Viewer,
             "Viewer Presentation",

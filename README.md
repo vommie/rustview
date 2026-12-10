@@ -114,7 +114,8 @@ RustView can be the system's image and video viewer: a double click in Dolphin, 
 a tab of the RustView that runs (or starts it). Make it the default application per format in Settings > File Formats
 (Assoc. column). A file outside your library folder is shown without being added: rating and tags stay locked until you move
 or copy it into the library from the tab's toolbar. The tab pages through the file's folder (Left/Right, Page Up/Down, the
-mouse wheel). Settings > Viewer > Files Opened From the System decides whether a new file gets a new tab or replaces the last
+mouse wheel); the ten pictures on each side are decoded ahead in the background once the shown one is on screen, so paging
+shows them at once (how many, or none, is a setting). Settings > Viewer > Files Opened From the System decides whether a new file gets a new tab or replaces the last
 one, when to ask before opening many files, and whether a cold start opens the window or the fullscreen. While a dialog is
 open the file opens in a tab behind it and a note at the bottom right says so; over the fullscreen a hint does. Files in the
 Trash or on read-only media cannot be renamed or deleted from RustView, a picture there is saved as a copy, and a save into a

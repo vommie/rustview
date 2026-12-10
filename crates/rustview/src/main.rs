@@ -156,6 +156,10 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         available_ram_mb = memory_plan.system.available_bytes / BYTES_PER_MB,
         "[Memory: Budget] RAM budget resolved"
     );
+    rustview::viewer::precache::configure(
+        settings.get().viewer.system.preload_pictures().saturating_as::<usize>(),
+        memory_plan.picture_cache_bytes.saturating_as::<usize>(),
+    );
     if !memory_plan.warnings.is_empty() {
         tracing::warn!(warnings = %memory_plan.warning_text(), "[Memory: Budget] The configured RAM budget is questionable");
     }

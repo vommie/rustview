@@ -36,7 +36,18 @@ folder belongs to the library (`paging_list::read::with_records`: a known file b
 file is gone is not listed); until 0.6.36 a folder of the library listed only its records, so a folder not scanned yet
 showed "1 / 1" and one scanned long ago counted deleted files. A file without a medium is classified when it is paged to,
 like a file opened from the desktop (`opened_path::classify`: below the root it joins the library, elsewhere it becomes a
-loose medium). Sizes and times are read only for those orders, EXIF dates only for "Date Taken". Measured with the debug build on a folder of 10,000 files: list read and
+loose medium). Sizes and times are read only for those orders, EXIF dates only for "Date Taken". **Preloading** (0.6.38,
+`viewer/precache/`): the viewer tab plans a window over its list (`window::positions`: the shown picture, then
+`viewer.system.preload_count` pictures in the direction of the last step, then as many on the other side; videos are
+skipped), the store keeps what the new window still holds and drops the rest (`store.rs`, a jump simply plans a new window),
+and worker threads (cores minus two, one to four) decode the missing pictures in that order with the tile's own decoder at the
+tile's own size (`MultiviewInstance::image_decode_size`), so a hit is the same picture the tile would decode. The workers wait
+while a tile decodes its own picture (`visible_started`/`visible_done`), so preloading never delays the shown picture, the
+first one included. A tile asks the cache first (`lookup` in `start_image`): ready = shown in the same frame, being decoded =
+the tile waits for that decode, else it decodes and offers the result. Bounded by the count and by
+`MemoryPlan::picture_cache_bytes` (25 % of the RAM budget, at least 64 MB, automatic at most 2 GB). The page worker compares
+the file's identity with the one taken at decode time (`validate`), a refresh drops the file (`forget`), the last viewer tab
+closing empties the cache. Measured with the debug build on a folder of 10,000 files: list read and
 sorted in 8 ms, sorted by date modified in 14 ms, by date taken in 298 ms (warm cache), a page step from the key to the new
 tile below 1.5 ms. Not yet: paging in the fullscreen of a viewer tab, moving on after deleting the shown file (the tab closes
 as before), remembering the order across starts.
@@ -448,3 +459,18 @@ Each milestone is a testable state with its own version bump.
 `folders.support_dot_hidden_files` (Settings > Folders, "Support .hidden files") was stored and shown but never read:
 `library/folder_walker.rs` read `.hidden` files unconditionally. Fixed in 0.6.35 (`folder_walker::set_dot_hidden_support`,
 set by the settings registry with the format policy; the next refresh or folder move uses it).
+
+### Preloading: measured (0.6.38)
+
+Debug build with the Slint MCP (`opt-level = 3`), this VM (6 cores, virtio-gpu), main window maximized (1600x844), a
+folder of 30 JPEGs (10x 8000x6000 smooth, 10x 6000x4000 camera-like noise 7.5 MB, 10x 4000x3000), opened from the system,
+then 12 steps forward 1.5 s apart and 12 steps back 0.12 s apart. Time = page key to the picture in its tile
+(`[Precache] Page step shows its picture`), two interleaved runs each.
+
+| Preloading | slow steps (ms) | fast steps (ms) |
+|---|---|---|
+| off | 55 / 180 / 265 (by picture kind) | 54 to 194, steps skipped while decoding |
+| on (10 per side) | 0 to 2 | 0 |
+
+Every step with preloading on was a cache hit, also the fast steps back. The first picture is not delayed: the workers
+start only after it was decoded (`precache-N` decodes follow the `multiview-image` decode in the log).

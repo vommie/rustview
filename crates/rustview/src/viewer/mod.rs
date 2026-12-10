@@ -5,6 +5,7 @@ pub mod loader;
 pub mod manager;
 pub mod mpv_engine;
 pub mod multiview;
+pub mod precache;
 pub mod tab_item;
 pub mod tab_merge;
 mod tab_playback;

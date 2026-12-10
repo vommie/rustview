@@ -138,6 +138,14 @@ impl UiBridge {
                     }
                 }
 
+                if diff_clone.viewer_settings_changed || diff_clone.performance_cache_changed {
+                    let plan = MemoryPlan::resolve(new_clone.performance.memory_budget_mb, SystemMemory::read());
+                    crate::viewer::precache::configure(
+                        new_clone.viewer.system.preload_pictures().saturating_as::<usize>(),
+                        plan.picture_cache_bytes.saturating_as::<usize>(),
+                    );
+                }
+
                 if diff_clone.viewer_settings_changed {
                     crate::viewer::multiview::player_prefs::apply(&new_clone.viewer.videos);
                     let before = crate::viewer::ab_repeat::prefs::apply(&new_clone.viewer.videos.ab_repeat);

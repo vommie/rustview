@@ -3,7 +3,8 @@
 use crate::ui::SettingsWindow;
 use rustview_core::settings::ViewerSystemSettings;
 use rustview_core::settings::schema::{
-    MAX_CONFIRM_OPEN_FILE_COUNT, MIN_CONFIRM_OPEN_FILE_COUNT, VIEWER_SYSTEM_COLD_START_VIEWS, VIEWER_SYSTEM_TAB_MODES,
+    MAX_CONFIRM_OPEN_FILE_COUNT, MAX_VIEWER_SYSTEM_PRELOAD_COUNT, MIN_CONFIRM_OPEN_FILE_COUNT,
+    MIN_VIEWER_SYSTEM_PRELOAD_COUNT, VIEWER_SYSTEM_COLD_START_VIEWS, VIEWER_SYSTEM_TAB_MODES,
 };
 use rustview_core::util::cast::SaturatingAs;
 
@@ -28,6 +29,8 @@ pub(super) fn populate(window: &SettingsWindow, settings: &ViewerSystemSettings)
     window.set_system_confirm_file_count(settings.confirm_file_count.saturating_as::<i32>());
     window.set_system_cold_start_idx(index_of(&VIEWER_SYSTEM_COLD_START_VIEWS, &settings.cold_start_view));
     window.set_system_toast(settings.toast);
+    window.set_system_preload(settings.preload);
+    window.set_system_preload_count(settings.preload_count.saturating_as::<i32>());
 }
 
 pub(super) fn save(window: &SettingsWindow, settings: &mut ViewerSystemSettings) {
@@ -46,6 +49,14 @@ pub(super) fn save(window: &SettingsWindow, settings: &mut ViewerSystemSettings)
         settings.cold_start_view = view;
     }
     settings.toast = window.get_system_toast();
+    settings.preload = window.get_system_preload();
+    settings.preload_count = window
+        .get_system_preload_count()
+        .clamp(
+            MIN_VIEWER_SYSTEM_PRELOAD_COUNT.saturating_as::<i32>(),
+            MAX_VIEWER_SYSTEM_PRELOAD_COUNT.saturating_as::<i32>(),
+        )
+        .saturating_as::<u32>();
 }
 
 #[cfg(test)]

@@ -9,6 +9,22 @@ The entries before 0.3.82 were reconstructed from the git history (first to last
 
 ## [Unreleased]
 
+## [0.6.38] - 2026-12-10
+
+### Added
+
+- Paging a viewer tab shows the next pictures at once: once the shown picture is on screen, the pictures around it are
+  decoded ahead in the background, first the ones in the direction you page in, then the ones on the other side. Paging
+  keeps what is still near and decodes only what comes into reach; a jump to the start or the end starts over there. A
+  picture that is still being decoded ahead when you reach it is taken over, never decoded twice, and a file that changed
+  on the drive is decoded again. Settings > Viewer > Files Opened From the System switches it on or off and sets how many
+  pictures on each side (default ten); the cache never takes more than a quarter of the RAM budget.
+
+### Changed
+
+- Drop-down buttons of the toolbars (sort order, media type, tag scope, refresh mode) show a chevron next to their choice,
+  so they read as drop-downs.
+
 ## [0.6.37] - 2026-12-10
 
 ### Fixed

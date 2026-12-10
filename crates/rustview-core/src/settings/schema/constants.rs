@@ -446,6 +446,11 @@ pub const DEFAULT_VIEWER_SYSTEM_COLD_START_VIEW: &str = "window";
 pub const DEFAULT_VIEWER_SYSTEM_TOAST: bool = true;
 /// How long that message stays.
 pub const VIEWER_SYSTEM_TOAST_MS: u64 = 4_000;
+/// Paging a viewer tab decodes the pictures around the shown one ahead (added in 0.6.38): on, ten on each side.
+pub const DEFAULT_VIEWER_SYSTEM_PRELOAD: bool = true;
+pub const DEFAULT_VIEWER_SYSTEM_PRELOAD_COUNT: u32 = 10;
+pub const MIN_VIEWER_SYSTEM_PRELOAD_COUNT: u32 = 1;
+pub const MAX_VIEWER_SYSTEM_PRELOAD_COUNT: u32 = 50;
 
 // =============================================================================
 // SECTION 11: Fullscreen Settings - Single Point of Truth Constants

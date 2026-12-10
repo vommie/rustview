@@ -164,6 +164,8 @@ export component SettingsWindow inherits Window {
     in-out property <int> system-confirm-file-count: 5;
     in-out property <int> system-cold-start-idx: 0;
     in-out property <bool> system-toast: true;
+    in-out property <bool> system-preload: true;
+    in-out property <int> system-preload-count: 10;
 
     // Multiview options: the video player keys and the ab_repeat.lua support (stored under `viewer.videos`)
     in-out property <int> video-jump-secs: 5;
@@ -365,6 +367,8 @@ export component SettingsWindow inherits Window {
     changed system-confirm-file-count => { root.mark-edited(); }
     changed system-cold-start-idx => { root.mark-edited(); }
     changed system-toast => { root.mark-edited(); }
+    changed system-preload => { root.mark-edited(); }
+    changed system-preload-count => { root.mark-edited(); }
     changed video-jump-secs => { root.mark-edited(); }
     changed video-jump-long-secs => { root.mark-edited(); }
     changed ab-enabled => { root.mark-edited(); }
@@ -690,6 +694,8 @@ export component SettingsWindow inherits Window {
                             system-confirm-file-count <=> root.system-confirm-file-count;
                             system-cold-start-idx <=> root.system-cold-start-idx;
                             system-toast <=> root.system-toast;
+                            system-preload <=> root.system-preload;
+                            system-preload-count <=> root.system-preload-count;
                         }
 
                         if root.active-category == 6 : SettingsPageMultiview {

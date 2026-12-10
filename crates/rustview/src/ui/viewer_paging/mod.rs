@@ -16,6 +16,7 @@ use crate::ui::system_open::{self, SystemOpenContext};
 use crate::ui::tabs::BridgeViewerTabs;
 use crate::viewer::types::TabId;
 use rustview_core::library::models::MediaId;
+use rustview_core::media::MediaType;
 use rustview_core::query::paging_list::{ListContent, ListSort, PagingList};
 use rustview_core::util::cast::SaturatingAs;
 use std::cell::{Cell, RefCell};
@@ -32,10 +33,14 @@ struct TabPaging {
     seq: u64,
     /// The files opened together (not a folder).
     selection: bool,
+    /// The last step went back: the pre-cache looks that way first.
+    backward: bool,
 }
 
 thread_local! {
     static TABS: RefCell<HashMap<TabId, TabPaging>> = RefCell::new(HashMap::new());
+    /// A pre-cache plan waits for the next turn of the event loop (several changes in one turn plan once).
+    static PRECACHE_QUEUED: Cell<bool> = const { Cell::new(false) };
     /// The order and content chosen last: a new viewer tab starts with them (for this run of the application).
     static CHOICE: Cell<(ListSort, bool, ListContent)> = const { Cell::new((ListSort::Name, false, ListContent::Both)) };
 }
@@ -96,6 +101,7 @@ pub fn attach(context: &SystemOpenContext, tab_id: TabId, shown: MediaId, source
                 loading: true,
                 seq,
                 selection,
+                backward: false,
             },
         );
         seq
@@ -191,8 +197,59 @@ pub fn sync_toolbar(window: &MainWindow, active: Option<TabId>) {
             window.set_viewer_sort_descending(descending);
             window.set_viewer_content_idx(content.saturating_as::<i32>());
             window.set_viewer_selection(selection);
+            queue_precache();
         }
         None => window.set_viewer_paging(false),
+    }
+}
+
+/// Plans the pre-cache of the shown viewer tab on the next turn of the event loop, when no lock is held.
+fn queue_precache() {
+    if crate::viewer::precache::count() == 0 || PRECACHE_QUEUED.with(|q| q.replace(true)) {
+        return;
+    }
+    let queued = slint::invoke_from_event_loop(|| {
+        PRECACHE_QUEUED.with(|q| q.set(false));
+        system_open::with_context(plan_precache);
+    });
+    if queued.is_err() {
+        PRECACHE_QUEUED.with(|q| q.set(false));
+    }
+}
+
+/// The pictures around the shown file of the active viewer tab, in the order the pre-cache decodes them.
+fn plan_precache(context: &SystemOpenContext) {
+    use crate::viewer::precache::{self, Key};
+    let count = precache::count();
+    let Some(tab_id) = context.tab_manager.active_tab_id() else {
+        return;
+    };
+    if count == 0 || !has_list(tab_id) {
+        return;
+    }
+    let Some(instance) = context.tab_manager.tab_instance(tab_id) else {
+        return;
+    };
+    let (width, height) = instance.lock().image_decode_size();
+    let keys = TABS.with(|tabs| {
+        let tabs = tabs.borrow();
+        let paging = tabs.get(&tab_id).filter(|p| !p.loading)?;
+        let list = &paging.list;
+        let shown = list.position_of_media(paging.shown)?;
+        let is_picture = |p: usize| list.get(p).is_some_and(|e| e.media_type == MediaType::Image);
+        let keys: Vec<Key> = precache::positions(shown, list.len(), count, paging.backward, is_picture)
+            .into_iter()
+            .filter_map(|p| list.get(p))
+            .map(|e| Key {
+                path: e.path.clone(),
+                width,
+                height,
+            })
+            .collect();
+        Some(keys)
+    });
+    if let Some(keys) = keys {
+        precache::plan(keys);
     }
 }
 
@@ -214,9 +271,16 @@ pub fn last_viewer_tab(open: &[TabId]) -> Option<TabId> {
     TABS.with(|tabs| tabs.borrow().keys().copied().filter(|id| open.contains(id)).max())
 }
 
-/// Forgets the lists of tabs that are closed (`open` = the tabs there are now).
+/// Forgets the lists of tabs that are closed (`open` = the tabs there are now); without a viewer tab the pre-cache is emptied.
 pub fn retain(open: &[TabId]) {
-    TABS.with(|tabs| tabs.borrow_mut().retain(|id, _| open.contains(id)));
+    let none_left = TABS.with(|tabs| {
+        let mut tabs = tabs.borrow_mut();
+        tabs.retain(|id, _| open.contains(id));
+        tabs.is_empty()
+    });
+    if none_left {
+        crate::viewer::precache::clear();
+    }
 }
 
 /// "Open each in its own tab": every other file of the shown tab's selection gets a tab of its own in the background, and the

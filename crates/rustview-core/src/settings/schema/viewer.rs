@@ -35,8 +35,10 @@ use super::{
 };
 use super::{
     DEFAULT_VIEWER_SYSTEM_COLD_START_VIEW, DEFAULT_VIEWER_SYSTEM_CONFIRM_FILE_COUNT,
-    DEFAULT_VIEWER_SYSTEM_FOCUS_OPEN_TAB, DEFAULT_VIEWER_SYSTEM_TAB_MODE, DEFAULT_VIEWER_SYSTEM_TOAST,
-    MAX_CONFIRM_OPEN_FILE_COUNT, MIN_CONFIRM_OPEN_FILE_COUNT, VIEWER_SYSTEM_COLD_START_VIEWS, VIEWER_SYSTEM_TAB_MODES,
+    DEFAULT_VIEWER_SYSTEM_FOCUS_OPEN_TAB, DEFAULT_VIEWER_SYSTEM_PRELOAD, DEFAULT_VIEWER_SYSTEM_PRELOAD_COUNT,
+    DEFAULT_VIEWER_SYSTEM_TAB_MODE, DEFAULT_VIEWER_SYSTEM_TOAST, MAX_CONFIRM_OPEN_FILE_COUNT,
+    MAX_VIEWER_SYSTEM_PRELOAD_COUNT, MIN_CONFIRM_OPEN_FILE_COUNT, MIN_VIEWER_SYSTEM_PRELOAD_COUNT,
+    VIEWER_SYSTEM_COLD_START_VIEWS, VIEWER_SYSTEM_TAB_MODES,
 };
 use serde::{Deserialize, Serialize};
 
@@ -171,6 +173,10 @@ pub struct ViewerSystemSettings {
     pub cold_start_view: String,
     /// A message in the main window when files opened behind a dialog or the settings window.
     pub toast: bool,
+    /// Pictures around the shown one are decoded ahead while paging (`viewer::precache`, added in 0.6.38).
+    pub preload: bool,
+    /// How many pictures on each side, first in the paging direction.
+    pub preload_count: u32,
 }
 
 impl Default for ViewerSystemSettings {
@@ -181,6 +187,8 @@ impl Default for ViewerSystemSettings {
             confirm_file_count: DEFAULT_VIEWER_SYSTEM_CONFIRM_FILE_COUNT,
             cold_start_view: DEFAULT_VIEWER_SYSTEM_COLD_START_VIEW.to_owned(),
             toast: DEFAULT_VIEWER_SYSTEM_TOAST,
+            preload: DEFAULT_VIEWER_SYSTEM_PRELOAD,
+            preload_count: DEFAULT_VIEWER_SYSTEM_PRELOAD_COUNT,
         }
     }
 }
@@ -197,6 +205,14 @@ impl ViewerSystemSettings {
         self.confirm_file_count = self
             .confirm_file_count
             .clamp(MIN_CONFIRM_OPEN_FILE_COUNT, MAX_CONFIRM_OPEN_FILE_COUNT);
+        self.preload_count = self
+            .preload_count
+            .clamp(MIN_VIEWER_SYSTEM_PRELOAD_COUNT, MAX_VIEWER_SYSTEM_PRELOAD_COUNT);
+    }
+
+    /// Pictures decoded ahead on each side while paging (0 = off).
+    pub fn preload_pictures(&self) -> u32 {
+        if self.preload { self.preload_count } else { 0 }
     }
 
     pub fn replaces_last_tab(&self) -> bool {

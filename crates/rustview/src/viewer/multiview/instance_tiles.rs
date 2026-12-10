@@ -3,17 +3,14 @@
 use super::audio::{self, TileAudio};
 use super::events::{DecodedImage, PlayerEvent};
 use super::follow::TileKey;
-use super::image_decode;
 use super::instance::MultiviewInstance;
 use super::model::{AspectSource, TileKind, aspect_differs, aspect_from_size};
 use super::prefs;
 use super::tile;
 use crate::viewer::edit::tile_edit::{EditSource, TileEdit};
+use crate::viewer::precache::{self, Lookup};
 use crate::viewer::zoom::state::ZoomState;
-use rustview_core::image_edit::conflict::FileIdentity;
-use rustview_core::image_edit::probe;
 use rustview_core::library::models::MediaId;
-use rustview_core::media::MediaFormat;
 use rustview_core::settings::LogObscurer;
 use rustview_core::util::cast::SaturatingAs;
 use slint::{Rgb8Pixel, SharedPixelBuffer};
@@ -143,33 +140,27 @@ impl MultiviewInstance {
         }
     }
 
+    /// The size an image tile's picture is decoded for: large enough for the display and for the area of the tab view (a
+    /// lone image fills all of it). The pre-cache decodes for the same size.
+    pub fn image_decode_size(&self) -> (u32, u32) {
+        let area = self.host.surface.rect;
+        (
+            self.container.width.max(area.w).max(1).saturating_as::<u32>(),
+            self.container.height.max(area.h).max(1).saturating_as::<u32>(),
+        )
+    }
+
     fn start_image(&mut self, index: usize) {
         let (media_id, key, path) = {
             let tile = &self.tiles[index];
             (tile.media_id, tile.key, tile.path.clone())
         };
-        // Large enough for the display and for the area of the tab view (a lone image fills all of it).
-        let area = self.host.surface.rect;
-        let (max_w, max_h) = (
-            self.container.width.max(area.w).max(1).saturating_as::<u32>(),
-            self.container.height.max(area.h).max(1).saturating_as::<u32>(),
-        );
-        let (sink, me) = (self.sink.clone(), self.me.clone());
-        let spawned = std::thread::Builder::new()
-            .name("multiview-image".into())
-            .spawn(move || {
-                // The identity is taken before the pixels are read: a change while decoding shows up when saving.
-                let identity = FileIdentity::read(&path).ok();
-                let result: DecodedImage = image_decode::load_scaled(&path, max_w, max_h);
-                let source = result.as_ref().ok().map(|(w, h, _)| {
-                    let format = MediaFormat::from_path(&path);
-                    EditSource {
-                        identity,
-                        probe: probe::probe(&path, format).map_err(|e| e.to_string()),
-                        format,
-                        size: (*w, *h),
-                    }
-                });
+        let (max_w, max_h) = self.image_decode_size();
+        let post = {
+            let (sink, me) = (self.sink.clone(), self.me.clone());
+            move |result: Result<precache::Picture, String>| {
+                let source = result.as_ref().ok().map(|p| p.source.clone());
+                let result: DecodedImage = result.map(|p| (p.width, p.height, p.pixels));
                 sink.post(
                     me,
                     PlayerEvent::ImageDecoded {
@@ -178,6 +169,35 @@ impl MultiviewInstance {
                         source,
                     },
                 );
+            }
+        };
+        let waiter = post.clone();
+        match precache::lookup(&path, max_w, max_h, Box::new(waiter)) {
+            Lookup::Hit(picture) => {
+                tracing::debug!(media_id, "[Multiview: Tile] The picture comes from the pre-cache");
+                precache::page_shown(true);
+                let source = Some(picture.source.clone());
+                self.on_image_loaded(key, Ok((picture.width, picture.height, picture.pixels)), source);
+                return;
+            }
+            Lookup::Waiting => {
+                tracing::debug!(
+                    media_id,
+                    "[Multiview: Tile] The picture is being decoded ahead; the tile waits for it"
+                );
+                precache::visible_started(key);
+                return;
+            }
+            Lookup::Miss => precache::visible_started(key),
+        }
+        let spawned = std::thread::Builder::new()
+            .name("multiview-image".into())
+            .spawn(move || {
+                let result = precache::decode(&path, max_w, max_h);
+                if let Ok(picture) = &result {
+                    precache::offer(&path, max_w, max_h, picture);
+                }
+                post(result);
             });
         if let Err(e) = spawned {
             tracing::error!(media_id, error = %e, "[Multiview: Tile] Could not start the image decoder thread");
@@ -217,6 +237,7 @@ impl MultiviewInstance {
             match self.tiles[index].kind {
                 TileKind::Image => {
                     self.tiles[index].error = None;
+                    precache::forget(&self.tiles[index].path);
                     self.start_image(index);
                 }
                 TileKind::Video if self.tiles[index].video.is_some() => self.reload_video(index),
@@ -243,6 +264,7 @@ impl MultiviewInstance {
 
     /// Result of a background decode. Ignored if the tile left in the meantime.
     pub fn on_image_loaded(&mut self, key: TileKey, result: DecodedImage, source: Option<EditSource>) {
+        precache::visible_done(key);
         let Some(tile) = self.tiles.iter_mut().find(|t| t.key == key) else {
             return;
         };
@@ -261,6 +283,7 @@ impl MultiviewInstance {
         match result {
             Ok((width, height, pixels)) => {
                 rustview_core::util::startup_clock::picture_shown();
+                precache::page_shown(false);
                 let aspect = aspect_from_size(width, height, tile.aspect);
                 relayout = aspect_differs(aspect, tile.aspect);
                 tile.aspect = aspect;
