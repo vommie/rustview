@@ -9,6 +9,23 @@ The entries before 0.3.82 were reconstructed from the git history (first to last
 
 ## [Unreleased]
 
+## [0.6.37] - 2026-12-10
+
+### Fixed
+
+- Paging through the folder of a file opened from the desktop now lists what is really in the folder, inside the library as
+  outside. A folder of the library listed only the files the library already knew, so a folder that was not scanned yet
+  showed "1 / 1" (every newly opened file added one), and a folder scanned long ago counted files that were deleted since
+  (they were dropped one by one while paging). The folder is read once when the file is opened; files the library knows
+  bring their facts, a file it does not know joins the library when it is paged to (below the root folder) or opens
+  without it (elsewhere).
+- Files whose Viewer switch is off (Settings > File Formats) are no longer listed when paging through a folder outside the
+  library.
+- A link to another file of the same folder is no longer listed twice while paging.
+- A file opened from the desktop that is already shown in a tab of the library brings that tab its folder to page through.
+- Forward from a file the list leaves out (Images or Videos only) starts at the first file instead of the last.
+- The file name in the toolbar of a tab no longer touches the window's left edge.
+
 ## [0.6.36] - 2026-12-10
 
 ### Fixed

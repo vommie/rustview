@@ -33,6 +33,8 @@ export component ImageTabPanelToolbar inherits PanelToolbar {
     callback show-in-browse-clicked();
 
     toolbar-height: 26px;
+    // The bar starts at the window's left edge (no folder panel beside it, unlike Browse): its first text needs room.
+    padding-horizontal: 6px;
 
     // A tab of the library always shows the media it was opened with (user decision 2026-10-24); a viewer tab pages.
     // 2. Info Badges

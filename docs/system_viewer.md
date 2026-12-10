@@ -29,10 +29,14 @@ order and `kamadak-exif` for the date taken; app `ui/viewer_paging/`, `viewer/ma
 `ui/image_tab_panel_toolbar.slint`): instead of a third `OriginKind`, a viewer tab is a tab of origin `Tab` with a paging list
 kept beside it (`ui::viewer_paging`, keyed by tab id): every rule of a tab (isolated, no follow, the main window locked in its
 fullscreen) stays as it is, and a page step replaces the tab's one tile through the same `plan_follow`/`apply_follow` path the
-Browse fullscreen uses (a video's player is reused). The tab is named after the file it shows. Lists come from the library's
-records for a folder of the library (also for a file of a format switched off there, which is added to them) and from one
-`read_dir` otherwise (names only, formats that need a header check such as `.ts` left out); sizes and times are read only for
-those orders, EXIF dates only for "Date Taken". Measured with the debug build on a folder of 10,000 files: list read and
+Browse fullscreen uses (a video's player is reused). The tab is named after the file it shows. Since 0.6.37 every list of a
+folder comes from one `read_dir` of it (names only, formats that need a header check such as `.ts` left out, formats whose
+Viewer switch is off left out, a link to a file of the same folder left out), joined with the library's records when the
+folder belongs to the library (`paging_list::read::with_records`: a known file brings its medium and facts, a record whose
+file is gone is not listed); until 0.6.36 a folder of the library listed only its records, so a folder not scanned yet
+showed "1 / 1" and one scanned long ago counted deleted files. A file without a medium is classified when it is paged to,
+like a file opened from the desktop (`opened_path::classify`: below the root it joins the library, elsewhere it becomes a
+loose medium). Sizes and times are read only for those orders, EXIF dates only for "Date Taken". Measured with the debug build on a folder of 10,000 files: list read and
 sorted in 8 ms, sorted by date modified in 14 ms, by date taken in 298 ms (warm cache), a page step from the key to the new
 tile below 1.5 ms. Not yet: paging in the fullscreen of a viewer tab, moving on after deleting the shown file (the tab closes
 as before), remembering the order across starts.

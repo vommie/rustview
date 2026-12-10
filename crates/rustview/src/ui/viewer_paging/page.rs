@@ -1,5 +1,6 @@
 //! One page step of a viewer tab: the next file of its list in the chosen direction. The file is looked at on a worker (a
-//! file of the library: is it still there; a file outside it: its facts, as a loose medium), files that are gone are skipped
+//! medium it already has: is its file still there; a file it has not opened yet: classified like a file opened from the
+//! desktop, so below the root it joins the library and elsewhere it becomes a loose medium), files that are gone are skipped
 //! and dropped from the list, then the UI thread puts the found file into the tab's tile (`ViewerTabManager::page_tab`). A
 //! sticky medium stays (its button flashes), unsaved edits are asked about first (`close_guard`).
 
@@ -14,7 +15,8 @@ use crate::viewer::types::TabId;
 use rustview_core::library::Library;
 use rustview_core::library::loose::{self, LooseMedium};
 use rustview_core::library::models::MediaId;
-use rustview_core::library::opened_path::NotInLibrary;
+use rustview_core::library::opened_path::{self, OpenedPath};
+use rustview_core::media::{FormatMask, FormatPolicy};
 use rustview_core::query::paging_list::ListEntry;
 use std::path::PathBuf;
 use std::sync::Arc;
@@ -41,7 +43,9 @@ struct Request {
     tab_id: TabId,
     seq: u64,
     candidates: Vec<ListEntry>,
-    reason: NotInLibrary,
+    /// The root folder and the formats opened from outside, as the settings say now.
+    root: Option<PathBuf>,
+    viewer: FormatMask,
 }
 
 /// What a key press leads to: a hint (nothing to page to yet) or a look at the next files.
@@ -57,6 +61,10 @@ fn page_in(context: &SystemOpenContext, step: Step) -> bool {
     let Some(instance) = context.tab_manager.tab_instance(tab_id) else {
         return false;
     };
+    let (root, viewer) = {
+        let settings = context.settings.get();
+        (settings.general.root_folder.clone(), settings.formats.viewer_mask())
+    };
     let plan = TABS.with(|tabs| {
         let mut tabs = tabs.borrow_mut();
         let paging = tabs.get_mut(&tab_id)?;
@@ -66,13 +74,9 @@ fn page_in(context: &SystemOpenContext, step: Step) -> bool {
         let list = &paging.list;
         let last = list.len().checked_sub(1)?;
         let current = list.position_of_media(paging.shown);
-        let (target, backward) = match (step, current) {
-            (Step::Back | Step::First, Some(0)) => return Some(Plan::Hint(HintKind::FirstFile)),
-            (Step::Forward | Step::Last, Some(at)) if at == last => return Some(Plan::Hint(HintKind::LastFile)),
-            (Step::Back, Some(at)) => (at - 1, true),
-            (Step::Forward, Some(at)) => (at + 1, false),
-            (Step::Back | Step::First, None) | (Step::First, Some(_)) => (0, false),
-            (Step::Forward | Step::Last, None) | (Step::Last, Some(_)) => (last, true),
+        let (target, backward) = match target(step, current, last) {
+            Ok(target) => target,
+            Err(hint) => return Some(Plan::Hint(hint)),
         };
         // From the target towards the end of the list in the step's direction, never past the shown file.
         let positions: Vec<usize> = if backward {
@@ -90,7 +94,8 @@ fn page_in(context: &SystemOpenContext, step: Step) -> bool {
             tab_id,
             seq: paging.seq,
             candidates,
-            reason: paging.reason,
+            root,
+            viewer,
         }))
     });
     let request = match plan {
@@ -128,6 +133,20 @@ fn page_in(context: &SystemOpenContext, step: Step) -> bool {
     true
 }
 
+/// Where a step starts looking (`list` positions, `backward`), or the hint when there is nothing in that direction.
+/// `current` = the shown file's position (`None` when the content leaves it out), `last` = the last position.
+fn target(step: Step, current: Option<usize>, last: usize) -> Result<(usize, bool), HintKind> {
+    Ok(match (step, current) {
+        (Step::Back | Step::First, Some(0)) => return Err(HintKind::FirstFile),
+        (Step::Forward | Step::Last, Some(at)) if at == last => return Err(HintKind::LastFile),
+        (Step::Back, Some(at)) => (at - 1, true),
+        (Step::Forward, Some(at)) => (at + 1, false),
+        // The shown file is not in the list (the content leaves it out): forward starts at the top, back at the end.
+        (Step::Forward | Step::First, None) | (Step::First, Some(_)) => (0, false),
+        (Step::Back | Step::Last, None) | (Step::Last, Some(_)) => (last, true),
+    })
+}
+
 /// What the worker found.
 struct Found {
     tab_id: TabId,
@@ -141,7 +160,7 @@ fn look(library: Arc<Library>, request: Request) {
         let mut gone = Vec::new();
         let mut shown = None;
         for entry in request.candidates {
-            match resolve(&library, &entry, request.reason) {
+            match resolve(&library, &entry, request.root.as_deref(), request.viewer) {
                 Some(id) => {
                     shown = Some((entry.path, id));
                     break;
@@ -167,8 +186,14 @@ fn look(library: Arc<Library>, request: Request) {
     }
 }
 
-/// The medium of `entry` when its file is there (worker thread): a medium of the library, or the file as a loose medium.
-fn resolve(library: &Library, entry: &ListEntry, reason: NotInLibrary) -> Option<MediaId> {
+/// The medium of `entry` when its file is there (worker thread): the medium it has, or the file classified like one opened
+/// from the desktop (a medium of the library below the root, else a loose medium).
+fn resolve(
+    library: &Library,
+    entry: &ListEntry,
+    root: Option<&std::path::Path>,
+    viewer: FormatMask,
+) -> Option<MediaId> {
     if let Some(id) = entry.media_id {
         let path = if loose::is_loose(id) {
             loose::path(id)
@@ -177,6 +202,22 @@ fn resolve(library: &Library, entry: &ListEntry, reason: NotInLibrary) -> Option
         }?;
         return std::fs::metadata(&path).is_ok().then_some(id);
     }
+    let reason = match opened_path::classify(library, root, FormatPolicy::mask(), viewer, &entry.path) {
+        OpenedPath::Medium { media_id, indexed } => {
+            tracing::info!(
+                media_id,
+                indexed,
+                "[ViewerPaging] A file of the list is a medium of the library"
+            );
+            return Some(media_id);
+        }
+        OpenedPath::NotInLibrary(reason) => reason,
+        other => {
+            tracing::info!(media = %rustview_core::settings::LogObscurer::path(&entry.path), result = ?other,
+                "[ViewerPaging] A file of the list cannot be shown; it is skipped");
+            return None;
+        }
+    };
     let canonical = std::fs::canonicalize(&entry.path).ok()?;
     match LooseMedium::inspect(&entry.path, &canonical, reason) {
         Ok(medium) => Some(loose::add(medium)),
@@ -242,5 +283,24 @@ fn apply(context: &SystemOpenContext, found: Found) {
     tab_host::refresh();
     if !gone.is_empty() {
         tab_host::show_hint(HintKind::FilesGone);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn steps_stop_at_the_ends_and_start_sensibly_outside_the_list() {
+        assert_eq!(target(Step::Forward, Some(0), 4), Ok((1, false)));
+        assert_eq!(target(Step::Back, Some(3), 4), Ok((2, true)));
+        assert_eq!(target(Step::Back, Some(0), 4), Err(HintKind::FirstFile));
+        assert_eq!(target(Step::First, Some(0), 4), Err(HintKind::FirstFile));
+        assert_eq!(target(Step::Forward, Some(4), 4), Err(HintKind::LastFile));
+        assert_eq!(target(Step::Last, Some(2), 4), Ok((4, true)));
+        assert_eq!(target(Step::First, Some(2), 4), Ok((0, false)));
+        assert_eq!(target(Step::Forward, None, 4), Ok((0, false)));
+        assert_eq!(target(Step::Back, None, 4), Ok((4, true)));
+        assert_eq!(target(Step::Forward, Some(0), 0), Err(HintKind::LastFile));
     }
 }

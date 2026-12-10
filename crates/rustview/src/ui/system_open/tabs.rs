@@ -67,8 +67,9 @@ pub(super) fn open_viewer_tab(c: &SystemOpenContext, media: &[(MediaId, PathBuf)
         .then(|| c.tab_manager.get_tab_by_media_id(*first).map(|t| t.id))
         .flatten();
     let (tab_id, list_needed, how) = if let Some(tab_id) = showing {
-        // A single file keeps the list of the tab that shows it; files opened together give it theirs.
-        (tab_id, media.len() > 1, "focused")
+        // A single file keeps the list of the tab that shows it (a tab of the library gets one: the file was opened from
+        // the desktop now, so it pages through its folder); files opened together give it theirs.
+        (tab_id, media.len() > 1 || !viewer_paging::has_list(tab_id), "focused")
     } else if let Some(tab_id) = system
         .replaces_last_tab()
         .then(|| replace_last(c, &open, *first))

@@ -16,7 +16,6 @@ use crate::ui::system_open::{self, SystemOpenContext};
 use crate::ui::tabs::BridgeViewerTabs;
 use crate::viewer::types::TabId;
 use rustview_core::library::models::MediaId;
-use rustview_core::library::opened_path::NotInLibrary;
 use rustview_core::query::paging_list::{ListContent, ListSort, PagingList};
 use rustview_core::util::cast::SaturatingAs;
 use std::cell::{Cell, RefCell};
@@ -33,8 +32,6 @@ struct TabPaging {
     seq: u64,
     /// The files opened together (not a folder).
     selection: bool,
-    /// Why the files of a folder outside the library are not in it (their loose media get it).
-    reason: NotInLibrary,
 }
 
 thread_local! {
@@ -45,9 +42,11 @@ thread_local! {
 
 /// Whether the tab `tab_id` pages (a viewer tab with a list).
 pub fn pages(tab_id: i32) -> bool {
-    let Ok(tab_id) = TabId::try_from(tab_id) else {
-        return false;
-    };
+    TabId::try_from(tab_id).is_ok_and(has_list)
+}
+
+/// Whether the tab `tab_id` has a paging list.
+pub fn has_list(tab_id: TabId) -> bool {
     TABS.with(|tabs| tabs.borrow().contains_key(&tab_id))
 }
 
@@ -86,7 +85,6 @@ pub fn bind(window: &MainWindow) {
 pub fn attach(context: &SystemOpenContext, tab_id: TabId, shown: MediaId, source: Source) {
     let (sort, descending, content) = CHOICE.with(Cell::get);
     let selection = matches!(source, Source::Selection(_));
-    let reason = rustview_core::library::loose::get(shown).map_or(NotInLibrary::OutsideRoot, |medium| medium.reason);
     let seq = TABS.with(|tabs| {
         let mut tabs = tabs.borrow_mut();
         let seq = tabs.get(&tab_id).map_or(0, |t| t.seq + 1);
@@ -98,7 +96,6 @@ pub fn attach(context: &SystemOpenContext, tab_id: TabId, shown: MediaId, source
                 loading: true,
                 seq,
                 selection,
-                reason,
             },
         );
         seq
