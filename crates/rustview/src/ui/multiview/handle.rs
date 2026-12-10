@@ -141,6 +141,13 @@ impl MultiviewHandle {
         ISOLATED.load(Ordering::SeqCst)
     }
 
+    /// Brings the open fullscreen to the front for a start of `RustView` that handed its files over (UI thread).
+    pub fn bring_to_front(&self, activation_token: Option<&str>, startup_id: Option<&str>) {
+        super::session_window::with_window(|win| {
+            crate::system::activation::activate_window(win.window(), activation_token, startup_id);
+        });
+    }
+
     /// The media an F2 rename acts on (the tile the user pressed F2 over) while the fullscreen Multiview is open.
     pub fn rename_target(&self) -> Option<MediaId> {
         if !self.is_open() {

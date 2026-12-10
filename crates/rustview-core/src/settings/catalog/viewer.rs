@@ -13,6 +13,11 @@ const BACKGROUNDS: &[(&str, &str)] = &[
     ("Deep Black", "Deep Black (#000000)"),
     ("Transparent Checkerboard", "Transparent Checkerboard"),
 ];
+const SYSTEM_TAB_MODES: &[(&str, &str)] = &[
+    ("new_tab", "A new tab each time"),
+    ("replace_last", "The last viewer tab"),
+];
+const COLD_START_VIEWS: &[(&str, &str)] = &[("window", "The main window"), ("fullscreen", "The fullscreen")];
 const BAR_STYLES: &[(&str, &str)] = &[("bar", "Translucent bar"), ("pill", "Floating pill")];
 const REVEAL: &[(&str, &str)] = &[
     ("bottom", "Pointer near the bottom"),
@@ -109,6 +114,56 @@ fn viewer() -> Vec<Spec> {
             "x cross",
             Show::Choices(CLOSE_BUTTONS),
             viewer.tabs.close_buttons
+        ),
+        opt!(
+            "viewer.system.tab_mode",
+            Viewer,
+            "Files Opened From the System",
+            "Files opened from the system open in",
+            "A double click in a file manager, Open With and the command line hand files to RustView.",
+            "dolphin double click default application",
+            Show::Choices(SYSTEM_TAB_MODES),
+            viewer.system.tab_mode
+        ),
+        opt!(
+            "viewer.system.focus_open_tab",
+            Viewer,
+            "Files Opened From the System",
+            "Bring a tab that shows the file already to the front",
+            "",
+            "focus existing duplicate",
+            Show::OnOff,
+            viewer.system.focus_open_tab
+        ),
+        opt!(
+            "viewer.system.confirm_file_count",
+            Viewer,
+            "Files Opened From the System",
+            "Ask before opening this many files at once or more",
+            "",
+            "confirm limit many",
+            Show::Unit("files"),
+            viewer.system.confirm_file_count
+        ),
+        opt!(
+            "viewer.system.cold_start_view",
+            Viewer,
+            "Files Opened From the System",
+            "When RustView starts with a file, show",
+            "",
+            "cold start fullscreen window",
+            Show::Choices(COLD_START_VIEWS),
+            viewer.system.cold_start_view
+        ),
+        opt!(
+            "viewer.system.toast",
+            Viewer,
+            "Files Opened From the System",
+            "Say so when a file opens behind a dialog",
+            "A short message at the bottom right of the main window with a Show button.",
+            "toast message notification background",
+            Show::OnOff,
+            viewer.system.toast
         ),
         opt!(
             "viewer.background_mode",

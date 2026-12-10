@@ -3,6 +3,7 @@ import { AppIdentity } from "app_identity.slint";
 import { IconId, IconSize, IconSlot } from "icons.slint";
 import { TooltipSettings, GlobalTooltip } from "tooltips.slint";
 import { GlobalTooltipLayer } from "global_tooltip_layer.slint";
+import { SystemToast } from "system_toast.slint";
 import { MediaItemView, FolderNodeView, FavoriteItemView, TagNodeView, TagColumnView, TagHistoryRowModel, ContextMenuItemModel, ContextMenuLevelModel, ConflictFileView, TabItemModel, TabGridItemModel } from "types.slint";
 import { TopToolbar } from "toolbar.slint";
 import { FolderPanel } from "folder_panel.slint";
@@ -351,6 +352,15 @@ export component MainWindow inherits Window {
         GlobalTooltip.hide();
     }
 
+    // Switching between Browse, a tab and the tab grid takes the element under the pointer away without it hearing that the
+    // pointer left, so its tooltip would stay over the new view.
+    changed active-view-mode => {
+        GlobalTooltip.hide();
+    }
+    changed viewer-tab-id => {
+        GlobalTooltip.hide();
+    }
+
     in property <[MediaItemView]> media-items: [];
     in property <[FolderNodeView]> folders: [];
     in property <[FavoriteItemView]> favorites: [];
@@ -397,6 +407,11 @@ export component MainWindow inherits Window {
     callback browse-clicked();
     callback tab-grid-clicked();
     callback tab-selected(int /* tab_id */);
+    // The message of a file from the system that opened behind a dialog (`ui::system_toast`).
+    in property <string> system-toast-text;
+    in property <bool> system-toast-shown;
+    callback system-toast-show();
+    callback system-toast-close();
     callback tab-multi-selected(int /* tab_id */, bool /* ctrl */, bool /* shift */);
     /// The multi-selection of tabs ends (click on free space, Esc).
     callback tab-selection-cleared();
@@ -1515,5 +1530,15 @@ export component MainWindow inherits Window {
                 root.modal-dismiss-requested();
             }
         }
+    }
+
+    // Above the scrim: its buttons work while a dialog keeps the window locked. Bottom right, above the status line.
+    SystemToast {
+        x: root.width - self.width - 12px;
+        y: root.height - self.height - 26px - 12px;
+        text: root.system-toast-text;
+        shown: root.system-toast-shown;
+        show-clicked => { root.system-toast-show(); }
+        close-clicked => { root.system-toast-close(); }
     }
 }

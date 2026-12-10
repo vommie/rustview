@@ -46,6 +46,17 @@ impl DeleteFileDialogController {
         if media_ids.is_empty() {
             return;
         }
+        // A file from outside in the Trash or a read-only folder cannot be deleted: say why instead of asking.
+        let refused = media_ids.iter().find_map(|&id| {
+            let medium = rustview_core::library::loose::get(id)?;
+            let reason = rustview_core::library::file_place::FilePlace::of(&medium.path).delete_refusal()?;
+            Some((medium.record.filename, reason))
+        });
+        if let Some((name, reason)) = refused {
+            tracing::info!("[DeleteFileDialog] A file from outside cannot be deleted where it is");
+            StatusBarBridge::warn(window, format!("Cannot delete '{name}': {reason}."));
+            return;
+        }
 
         window.set_is_context_menu_open(false);
         self.ensure_dialog_instantiated();

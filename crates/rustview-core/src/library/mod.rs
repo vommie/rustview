@@ -3,6 +3,7 @@ pub mod db;
 pub mod error;
 pub mod external_media_completer;
 pub mod file_operations;
+pub mod file_place;
 pub mod folder_create;
 pub mod folder_diagnostics;
 pub mod folder_format_counts;

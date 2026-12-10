@@ -91,6 +91,7 @@ impl BridgeFolders {
             st.active_folder_token = st.active_folder_token.wrapping_add(1);
             st.current_folder_id = Some(folder_id);
             st.current_folder_path = Some(normalized_path.clone());
+            st.outside_folder = None;
             st.active_indices.clear();
             st.mark_list_bytes_dirty();
             st.all_folder_media.clear();

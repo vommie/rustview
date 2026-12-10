@@ -26,6 +26,7 @@ impl MultiviewInstance {
         let video = self.tiles.iter().find(|t| t.key == key).and_then(|t| t.video.as_ref());
         if let Some(video) = video.filter(|v| v.player.newest_load() == load) {
             video.surface.show_pictures();
+            rustview_core::util::startup_clock::picture_shown();
         }
     }
 

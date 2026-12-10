@@ -48,6 +48,8 @@ pub enum HintKind {
     NotInLibraryYet,
     /// Moving or copying a picture with unsaved edits into the library.
     SaveEditsFirst,
+    /// A file handed in by the system opened in a tab of the main window behind the fullscreen.
+    OpenedBehind,
 }
 
 impl HintKind {
@@ -75,12 +77,13 @@ impl HintKind {
             Self::LookingInLibrary => "Looking for the same file in the library...",
             Self::NotInLibraryYet => "The library has no file with the same content",
             Self::SaveEditsFirst => "Save or discard the changes first",
+            Self::OpenedBehind => "Opened in a tab of the main window",
         }
     }
 
     /// The hint is about the selected medium (not about a missing selection).
     pub const fn concerns_selection(self) -> bool {
-        !matches!(self, Self::NoSelection)
+        !matches!(self, Self::NoSelection | Self::OpenedBehind)
     }
 }
 
@@ -97,5 +100,9 @@ mod tests {
         assert_eq!(HintKind::NotInLibrary.text(), "Not in the library");
         assert!(HintKind::NotInLibrary.concerns_selection());
         assert_eq!(HintKind::LastFile.text(), "This is the last file");
+        assert!(
+            !HintKind::OpenedBehind.concerns_selection(),
+            "a file opened behind the fullscreen is about no medium of it"
+        );
     }
 }

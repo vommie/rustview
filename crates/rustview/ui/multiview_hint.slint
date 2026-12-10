@@ -10,6 +10,8 @@ export component MultiviewHint inherits Rectangle {
     in property <duration> fade: 250ms;
     /// An action on a file outside the library was refused: the disc shows the marker in the error color.
     in property <bool> not-in-library: false;
+    /// A file from another program opened in a tab of the main window behind the fullscreen: the disc shows a media icon.
+    in property <bool> opened-behind: false;
 
     property <length> disc-size: 56px;
     property <length> caption-top: root.disc-size + 6px;
@@ -38,7 +40,7 @@ export component MultiviewHint inherits Rectangle {
             AppIcon {
                 x: (parent.width - self.width) / 2;
                 y: (parent.height - self.height) / 2;
-                icon: root.not-in-library ? IconId.not-in-library : IconId.multiview-select-first;
+                icon: root.not-in-library ? IconId.not-in-library : root.opened-behind ? IconId.media-all : IconId.multiview-select-first;
                 size: 24px;
                 color: root.not-in-library ? MediaTheme.status-corrupt : MediaTheme.primary;
             }

@@ -197,6 +197,8 @@ pub struct MediaBarContext {
     pub zoom: Option<bool>,
     /// The edit buttons of a picture that is shown (`None` for a video or a picture that is still loading).
     pub edit: Option<EditBarState>,
+    /// Why the file cannot be deleted where it is (a file from outside in the Trash or a read-only folder; read at its open).
+    pub delete_refusal: Option<&'static str>,
 }
 
 /// What the edit buttons of a tile show.
@@ -439,7 +441,13 @@ fn save(ctx: &MediaBarContext) -> Option<MediaActionSpec> {
 }
 
 fn delete(ctx: &MediaBarContext) -> Option<MediaActionSpec> {
-    interactive(ctx).then(|| MediaActionSpec::on(MediaActionId::Delete, Icon::Delete, "Delete file..."))
+    interactive(ctx).then(|| match ctx.delete_refusal {
+        None => MediaActionSpec::on(MediaActionId::Delete, Icon::Delete, "Delete file..."),
+        Some(reason) => MediaActionSpec {
+            enabled: false,
+            ..MediaActionSpec::on(MediaActionId::Delete, Icon::Delete, reason)
+        },
+    })
 }
 
 fn remove(ctx: &MediaBarContext) -> Option<MediaActionSpec> {

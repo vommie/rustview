@@ -41,6 +41,7 @@ fn set(host: HostMode, kind: Option<HintKind>) -> bool {
             if let Some(kind) = kind {
                 win.set_hint_text(kind.text().into());
                 win.set_hint_not_in_library(kind == HintKind::NotInLibrary);
+                win.set_hint_opened_behind(kind == HintKind::OpenedBehind);
             }
             win.set_hint_shown(kind.is_some());
         }

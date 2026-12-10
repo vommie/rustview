@@ -24,6 +24,8 @@ pub struct FallbackEvaluationParams<'a> {
     pub current_folder_name: Option<&'a str>,
     /// Some format is switched off in Settings > File Formats: an empty folder may only look empty.
     pub formats_switched_off: bool,
+    /// A folder outside the library that the system handed in (name, root folder): only a message is shown.
+    pub outside_folder: Option<(&'a str, &'a str)>,
 }
 
 /// Encapsulated, pure evaluator determining empty state messages and visibility.
@@ -32,6 +34,23 @@ pub struct FallbackViewEvaluator;
 impl FallbackViewEvaluator {
     /// Evaluates the current state and returns a context-sensitive `FallbackViewState`.
     pub fn evaluate(params: &FallbackEvaluationParams<'_>) -> FallbackViewState {
+        // A folder outside the library: nothing of it is listed, the message says why and where the library is.
+        if let Some((folder, root)) = params.outside_folder {
+            return FallbackViewState {
+                is_active: true,
+                title: "This folder is outside your library".to_string(),
+                description: if root.is_empty() {
+                    format!("'{folder}' is not in a library: no library folder is set yet (Settings > General).")
+                } else {
+                    format!(
+                        "'{folder}' is not inside your library folder {root}. Open its files to view them, or move them \
+                         into the library."
+                    )
+                },
+                icon: Some(Icon::FolderOutside),
+            };
+        }
+
         // Fast Path: If media items are visible, empty state is inactive
         if params.matched_count > 0 {
             return FallbackViewState {
@@ -191,6 +210,33 @@ mod tests {
     use super::*;
 
     #[test]
+    fn a_folder_outside_the_library_shows_only_the_message() {
+        let filter = QueryFilter::default();
+        let params = |root| FallbackEvaluationParams {
+            total_in_dataset: 0,
+            matched_count: 0,
+            is_query_active: false,
+            filter: &filter,
+            has_root: true,
+            root_exists: true,
+            current_folder_name: None,
+            formats_switched_off: false,
+            outside_folder: Some(("Downloads", root)),
+        };
+        let state = FallbackViewEvaluator::evaluate(&params("/home/me/Pictures"));
+        assert!(state.is_active);
+        assert_eq!(state.title, "This folder is outside your library");
+        assert!(
+            state
+                .description
+                .contains("'Downloads' is not inside your library folder /home/me/Pictures")
+        );
+        assert_eq!(state.icon, Some(Icon::FolderOutside));
+        let state = FallbackViewEvaluator::evaluate(&params(""));
+        assert!(state.description.contains("no library folder is set yet"));
+    }
+
+    #[test]
     fn test_fallback_evaluator_inactive_when_items_present() {
         let filter = QueryFilter::default();
         let state = FallbackViewEvaluator::evaluate(&FallbackEvaluationParams {
@@ -202,6 +248,7 @@ mod tests {
             root_exists: true,
             current_folder_name: Some("Photos"),
             formats_switched_off: false,
+            outside_folder: None,
         });
 
         assert!(!state.is_active);
@@ -219,6 +266,7 @@ mod tests {
             root_exists: false,
             current_folder_name: None,
             formats_switched_off: false,
+            outside_folder: None,
         });
 
         assert!(state.is_active);
@@ -243,6 +291,7 @@ mod tests {
             root_exists: true,
             current_folder_name: Some("Vacation"),
             formats_switched_off: false,
+            outside_folder: None,
         });
 
         assert!(state.is_active);
@@ -267,6 +316,7 @@ mod tests {
             root_exists: true,
             current_folder_name: Some("Pictures"),
             formats_switched_off: false,
+            outside_folder: None,
         });
 
         assert!(state.is_active);

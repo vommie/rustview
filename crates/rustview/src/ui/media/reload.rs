@@ -216,7 +216,7 @@ impl BridgeMedia {
         app_settings: &rustview_core::settings::AppSettings,
         state: &RwLock<UiState>,
     ) {
-        let (filter, is_query_active, path_opt, total_in_dataset, matched_count) = {
+        let (filter, is_query_active, path_opt, total_in_dataset, matched_count, outside) = {
             let st = state.read();
             (
                 st.filter.clone(),
@@ -225,8 +225,21 @@ impl BridgeMedia {
                 st.all_folder_media.len(),
                 // Folder rows are content too: a folder that only holds subfolders is not "empty".
                 st.active_indices.len() + st.folder_rows.listed_folders(),
+                st.outside_folder
+                    .clone()
+                    .filter(|_| st.current_folder_path.is_none() && !st.is_query_active),
             )
         };
+        let outside_name = outside.as_ref().map(|p| {
+            p.file_name()
+                .map_or_else(|| p.to_string_lossy(), |n| n.to_string_lossy())
+        });
+        let root_text = app_settings
+            .general
+            .root_folder
+            .as_ref()
+            .map(|p| p.to_string_lossy())
+            .unwrap_or_default();
         let has_root = app_settings.general.root_folder.is_some();
         // The root is only probed when the folder holds nothing at all; any record proves that the root was there.
         let root_exists = total_in_dataset > 0 || app_settings.general.root_folder.as_ref().is_some_and(|p| p.is_dir());
@@ -241,6 +254,7 @@ impl BridgeMedia {
             root_exists,
             current_folder_name,
             formats_switched_off: !FormatPolicy::mask().is_all_enabled(),
+            outside_folder: outside_name.as_deref().map(|name| (name, root_text.as_ref())),
         });
 
         window.set_empty_state_active(fallback_state.is_active);

@@ -695,6 +695,13 @@ impl SettingsDiff {
             ));
         }
 
+        if old.viewer.system != new.viewer.system {
+            changes.push(format!(
+                "Viewer: system ({:?} -> {:?})",
+                old.viewer.system, new.viewer.system
+            ));
+        }
+
         if self.fullscreen_settings_changed {
             changes.push(format!(
                 "Fullscreen: specific_enabled: {}, specific_monitor: '{}', fallback_enabled: {}, fallback_target: '{}'",

@@ -1,4 +1,5 @@
-import { CheckBox, ComboBox } from "settings_controls.slint";
+import { CheckBox, ComboBox, SpinBox } from "settings_controls.slint";
+import { SettingsOptionRow } from "settings_option_row.slint";
 import { Theme } from "styles.slint";
 import { SettingsCard } from "settings_card.slint";
 import { SettingItem } from "settings_item.slint";
@@ -14,6 +15,15 @@ export component SettingsPageViewer inherits VerticalLayout {
     // 0 = on every tab, 1 = on the shown tab and under the pointer, 2 = none (`viewer.tabs.close_buttons`).
     in-out property <int> tab-close-buttons-idx: 0;
     in-out property <int> background-mode-idx: 0; // 0 = Dark, 1 = Deep Black, 2 = Checkerboard
+    // Files opened from the system (`viewer.system`): 0 = a new tab each time, 1 = the last viewer tab shows them.
+    in-out property <int> system-tab-mode-idx: 0;
+    in-out property <bool> system-focus-open-tab: true;
+    in-out property <int> system-confirm-file-count: 5;
+    in property <int> confirm-file-count-min: 2;
+    in property <int> confirm-file-count-max: 500;
+    // 0 = the main window with the file's tab, 1 = the Multiview fullscreen.
+    in-out property <int> system-cold-start-idx: 0;
+    in-out property <bool> system-toast: true;
 
     SettingsCard {
         title: "Images";
@@ -156,6 +166,67 @@ export component SettingsPageViewer inherits VerticalLayout {
                     model: ["Dark Theme (#11111b)", "Deep Black (#000000)", "Transparent Checkerboard"];
                     current-index <=> root.background-mode-idx;
                 }
+            }
+        }
+    }
+
+    SettingsCard {
+        title: "Files Opened From the System";
+        description: "A double click in a file manager, Open With and the command line hand files to RustView. Which formats it opens and whether it is their default application is set on the File Formats page.";
+
+        SettingItem {
+            key: "viewer.system.tab_mode";
+            SettingsOptionRow {
+                label: "Files opened from the system open in";
+                tooltip: "The last viewer tab is the last tab that pages through the folder of a file opened from the system.";
+
+                ComboBox {
+                    model: ["A new tab each time", "The last viewer tab"];
+                    current-index <=> root.system-tab-mode-idx;
+                }
+            }
+        }
+
+        SettingItem {
+            key: "viewer.system.focus_open_tab";
+            CheckBox {
+                text: "Bring a tab that shows the file already to the front";
+                checked <=> root.system-focus-open-tab;
+            }
+        }
+
+        SettingItem {
+            key: "viewer.system.confirm_file_count";
+            SettingsOptionRow {
+                label: "Ask before opening this many files at once or more";
+                tooltip: "Files selected together in a file manager open as one tab that pages through them.";
+
+                SpinBox {
+                    minimum: root.confirm-file-count-min;
+                    maximum: root.confirm-file-count-max;
+                    value <=> root.system-confirm-file-count;
+                }
+            }
+        }
+
+        SettingItem {
+            key: "viewer.system.cold_start_view";
+            SettingsOptionRow {
+                label: "When RustView starts with a file, show";
+                tooltip: "Only when RustView was not running: a running RustView opens the file in a tab.";
+
+                ComboBox {
+                    model: ["The main window", "The fullscreen"];
+                    current-index <=> root.system-cold-start-idx;
+                }
+            }
+        }
+
+        SettingItem {
+            key: "viewer.system.toast";
+            CheckBox {
+                text: "Say so when a file opens behind a dialog or the settings window";
+                checked <=> root.system-toast;
             }
         }
     }

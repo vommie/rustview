@@ -128,6 +128,9 @@ const LIST_BYTES_DIRTY: u64 = u64::MAX;
 pub struct UiState {
     pub current_folder_id: Option<FolderId>,
     pub current_folder_path: Option<PathBuf>,
+    /// A folder outside the library that the system handed in: Browse shows only a message about it, until a folder of the
+    /// library is selected (`ui::system_open::outside_folder`).
+    pub outside_folder: Option<PathBuf>,
     pub is_virtual_folder_mode: bool,
     pub virtual_folder_count: usize,
     pub active_folder_token: usize,
@@ -225,6 +228,7 @@ impl Default for UiState {
         Self {
             current_folder_id: None,
             current_folder_path: None,
+            outside_folder: None,
             is_virtual_folder_mode: false,
             virtual_folder_count: 0,
             active_folder_token: 0,

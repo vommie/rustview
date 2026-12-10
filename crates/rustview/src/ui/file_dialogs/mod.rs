@@ -95,6 +95,17 @@ impl FileRenameDialogController {
             );
             return;
         };
+        // A file from outside in the Trash or a read-only folder cannot be renamed: say why instead of asking.
+        if rustview_core::library::loose::is_loose(media_id)
+            && let Some(reason) = rustview_core::library::file_place::FilePlace::of(&full_path).rename_refusal()
+        {
+            tracing::info!(
+                media_id,
+                "[FileRenameController: Open] A file from outside cannot be renamed where it is"
+            );
+            crate::ui::status_bar::StatusBarBridge::warn(window, format!("Cannot rename '{current_name}': {reason}."));
+            return;
+        }
 
         window.set_is_context_menu_open(false);
         let mut d_ref = dialog_ref.borrow_mut();

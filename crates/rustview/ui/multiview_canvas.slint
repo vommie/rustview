@@ -47,6 +47,7 @@ export component MultiviewCanvas inherits Rectangle {
     in property <bool> hint-shown: false;
     // The hint refuses an action on a file outside the library: its disc shows the marker in the error color.
     in property <bool> hint-not-in-library: false;
+    in property <bool> hint-opened-behind: false;
 
     callback tile-clicked(int /* tile index */, bool /* is_ctrl */);
     callback background-clicked(bool /* is_ctrl */);
@@ -660,5 +661,6 @@ export component MultiviewCanvas inherits Rectangle {
         text: root.hint-text;
         shown: root.hint-shown;
         not-in-library: root.hint-not-in-library;
+        opened-behind: root.hint-opened-behind;
     }
 }

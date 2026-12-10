@@ -9,6 +9,7 @@ use super::prefs;
 use super::route::{HostMode, OriginKind, UiAction};
 use super::view::{MediaActionView, Navigation};
 use crate::ui::button_feedback::FeedbackKind;
+use rustview_core::library::file_place::FilePlace;
 use rustview_core::library::models::MediaId;
 
 impl MultiviewInstance {
@@ -32,6 +33,7 @@ impl MultiviewInstance {
             broken: tile.error.is_some(),
             zoom: self.zoom_button_state(index),
             edit: self.edit_bar_state(index),
+            delete_refusal: rustview_core::library::loose::place(tile.media_id).and_then(FilePlace::delete_refusal),
         })
     }
 

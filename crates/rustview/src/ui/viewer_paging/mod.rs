@@ -212,6 +212,11 @@ pub fn adopted(old: MediaId, new: MediaId, moved_to: Option<&std::path::Path>) {
     });
 }
 
+/// The viewer tab made last of those still open (`open` = the tabs there are now): the one "the last viewer tab" means.
+pub fn last_viewer_tab(open: &[TabId]) -> Option<TabId> {
+    TABS.with(|tabs| tabs.borrow().keys().copied().filter(|id| open.contains(id)).max())
+}
+
 /// Forgets the lists of tabs that are closed (`open` = the tabs there are now).
 pub fn retain(open: &[TabId]) {
     TABS.with(|tabs| tabs.borrow_mut().retain(|id, _| open.contains(id)));

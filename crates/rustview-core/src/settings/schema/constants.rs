@@ -432,6 +432,21 @@ pub const VIEWER_TAB_CLOSE_BUTTON_MODES: [&str; 3] = ["every_tab", "active_and_h
 
 pub const DEFAULT_VIEWER_BACKGROUND_MODE: &str = "Dark";
 
+/// Files opened from the system (Settings > Viewer, added in 0.6.35): a new tab each time or the last viewer tab shows them.
+pub const VIEWER_SYSTEM_TAB_MODES: [&str; 2] = ["new_tab", "replace_last"];
+pub const DEFAULT_VIEWER_SYSTEM_TAB_MODE: &str = "new_tab";
+/// A file that a tab shows already: that tab comes to the front instead of a new one.
+pub const DEFAULT_VIEWER_SYSTEM_FOCUS_OPEN_TAB: bool = true;
+/// Ask before opening this many files or more that the system hands in at once.
+pub const DEFAULT_VIEWER_SYSTEM_CONFIRM_FILE_COUNT: u32 = 5;
+/// What a cold start with files shows: the main window with the file's tab, or the Multiview fullscreen.
+pub const VIEWER_SYSTEM_COLD_START_VIEWS: [&str; 2] = ["window", "fullscreen"];
+pub const DEFAULT_VIEWER_SYSTEM_COLD_START_VIEW: &str = "window";
+/// A small message at the bottom right of the main window when a file opened behind a dialog or the settings window.
+pub const DEFAULT_VIEWER_SYSTEM_TOAST: bool = true;
+/// How long that message stays.
+pub const VIEWER_SYSTEM_TOAST_MS: u64 = 4_000;
+
 // =============================================================================
 // SECTION 11: Fullscreen Settings - Single Point of Truth Constants
 // =============================================================================

@@ -5,6 +5,7 @@
 //! gone when the application ends. Writes by id (rating, tags, rename in the library) find no record for these ids and
 //! change nothing; the application gives every such action an explicit branch or refusal.
 
+use super::file_place::FilePlace;
 use super::models::{MediaId, MediaRecord};
 use super::opened_path::NotInLibrary;
 use crate::media::metadata::{MetadataExtractor, RawMetadata};
@@ -38,6 +39,9 @@ pub struct LooseMedium {
     pub reason: NotInLibrary,
     /// The facts of the file in the shape of a library record (`id` is the loose id, `folder_id` 0, no rating, no hash).
     pub record: MediaRecord,
+    /// Its place as read at the open (read-only folder, Trash, temporary folder): what the controls show without asking
+    /// the drive again.
+    pub place: FilePlace,
 }
 
 impl LooseMedium {
@@ -101,6 +105,7 @@ impl LooseMedium {
             canonical: canonical.to_path_buf(),
             reason,
             record,
+            place: FilePlace::of(canonical),
         })
     }
 
@@ -147,6 +152,14 @@ pub fn add(mut medium: LooseMedium) -> MediaId {
 /// The loose medium `id`.
 pub fn get(id: MediaId) -> Option<LooseMedium> {
     STORE.read().as_ref()?.by_id.get(&id).cloned()
+}
+
+/// The place of the loose medium `id` as read at its open (no clone of the medium: the media bar asks on every pointer move).
+pub fn place(id: MediaId) -> Option<FilePlace> {
+    if !is_loose(id) {
+        return None;
+    }
+    STORE.read().as_ref()?.by_id.get(&id).map(|m| m.place)
 }
 
 /// The record of the loose medium `id`.

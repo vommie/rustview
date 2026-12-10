@@ -108,6 +108,18 @@ rustview --migrate-xnview ~/.config/xnviewmp/XnView.db --yes      # import an Xn
 rustview api --help
 ```
 
+### Opening files from other programs
+
+RustView can be the system's image and video viewer: a double click in Dolphin, Open With or `rustview FILE` opens the file in
+a tab of the RustView that runs (or starts it). Make it the default application per format in Settings > File Formats
+(Assoc. column). A file outside your library folder is shown without being added: rating and tags stay locked until you move
+or copy it into the library from the tab's toolbar. The tab pages through the file's folder (Left/Right, Page Up/Down, the
+mouse wheel). Settings > Viewer > Files Opened From the System decides whether a new file gets a new tab or replaces the last
+one, when to ask before opening many files, and whether a cold start opens the window or the fullscreen. While a dialog is
+open the file opens in a tab behind it and a note at the bottom right says so; over the fullscreen a hint does. Files in the
+Trash or on read-only media cannot be renamed or deleted from RustView, a picture there is saved as a copy, and a save into a
+temporary folder (a mail attachment, a browser download) warns that the system may empty it.
+
 ## Limitations
 
 - Arch Linux and Manjaro with KDE Plasma only; other distributions and desktops are not tested.

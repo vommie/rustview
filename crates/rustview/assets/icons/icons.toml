@@ -55,6 +55,7 @@ status_error = { tabler = "circle-x", doc = "Error status" }
 
 # --- Files, folders and media ------------------------------------------------------------------------------------
 folder = { tabler = "folder", doc = "Single folder (also: query scope 'current folder')" }
+folder_outside = { tabler = "folder-off", doc = "Browse: a folder handed in from outside that is not in the library" }
 folder_open = { tabler = "folder-open", doc = "Open folder / show in file manager" }
 folders = { tabler = "folders", doc = "Folder including its subfolders", aliases = ["subfolders"] }
 folder_plus = { tabler = "folder-plus", doc = "Create a new folder", aliases = ["new_folder"] }

@@ -22,7 +22,10 @@ impl OpenConfirmation {
         count: usize,
         proceed: impl FnOnce() + 'static,
     ) {
-        let limit = settings.get().general.confirm_open_file_count;
+        let limit = match kind {
+            OpenKind::SystemFiles => settings.get().viewer.system.confirm_file_count,
+            _ => settings.get().general.confirm_open_file_count,
+        };
         if !policy::needs_confirmation(count, limit) {
             proceed();
             return;
@@ -49,7 +52,9 @@ impl OpenConfirmation {
                 let _ = win.hide();
             }
         });
-        window.set_is_modal_locked(false);
+        if !crate::ui::dialog_parent::modal_dialog_open() {
+            window.set_is_modal_locked(false);
+        }
     }
 
     fn show(window: &MainWindow, kind: OpenKind, count: usize) -> bool {
@@ -72,7 +77,7 @@ impl OpenConfirmation {
             }
             let Some(win) = dialog.as_ref() else { return false };
             win.set_message(policy::message(kind, count).into());
-            win.set_hint(policy::HINT.into());
+            win.set_hint(kind.hint().into());
             window.set_is_modal_locked(true);
             let _ = crate::ui::dialog_parent::show(win);
             true
@@ -110,7 +115,10 @@ impl OpenConfirmation {
                 let _ = win.hide();
             }
         });
-        if let Some(window) = window.upgrade() {
+        // Asked while another dialog or the settings window was open (files from the system): that one keeps the lock.
+        if let Some(window) = window.upgrade()
+            && !crate::ui::dialog_parent::modal_dialog_open()
+        {
             window.set_is_modal_locked(false);
         }
         proceed

@@ -180,13 +180,21 @@ impl SettingsDialogController {
             2 => "Transparent Checkerboard".to_string(),
             _ => "Dark".to_string(),
         };
+        super::system_open_card::save(w, &mut current.viewer.system);
 
         // Save Fullscreen & Target Display Parameters
         current.fullscreen.enable_specific_monitor = w.get_fullscreen_enable_specific();
         let sel_disp_idx = w.get_selected_display_idx().saturating_as::<usize>();
         let monitors_guard = detected_monitors_save.borrow();
+        // The stored name stays as it is while it names the selected display (a model name, other letter case) and while no
+        // display is chosen at all (switch off, nothing stored): opening the dialog never changes it.
         if let Some(m) = monitors_guard.get(sel_disp_idx) {
-            current.fullscreen.specific_monitor.clone_from(&m.connector);
+            let stored = &current.fullscreen.specific_monitor;
+            let names_it = m.connector.eq_ignore_ascii_case(stored) || m.model.eq_ignore_ascii_case(stored);
+            let chosen = current.fullscreen.enable_specific_monitor || !stored.is_empty();
+            if chosen && !names_it {
+                current.fullscreen.specific_monitor.clone_from(&m.connector);
+            }
         }
         drop(monitors_guard);
 
@@ -196,7 +204,7 @@ impl SettingsDialogController {
         } else {
             "same".to_string()
         };
-        Self::save_fullscreen_extras(w, &mut current.fullscreen);
+        super::fullscreen_extras::save(w, &mut current.fullscreen);
         image_edit_page::save(w, &mut current.image_edit);
 
         // Save Tag History Configuration

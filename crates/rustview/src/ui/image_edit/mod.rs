@@ -8,6 +8,7 @@ pub mod export_plan;
 pub mod export_target;
 mod library_update;
 mod save_flow;
+mod save_place;
 mod unsaved_dialog;
 
 pub use choice_dialog::ChoiceDialog;

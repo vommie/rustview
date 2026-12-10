@@ -9,7 +9,15 @@ use crate::settings::LogObscurer;
 use std::collections::HashSet;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
-use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
+
+/// Settings > Folders > "Support .hidden files" (`folders.support_dot_hidden_files`), set by the settings registry.
+static DOT_HIDDEN_SUPPORT: AtomicBool = AtomicBool::new(crate::settings::schema::DEFAULT_SUPPORT_DOT_HIDDEN_FILES);
+
+/// Whether folders named in a `.hidden` file count as hidden (the next scan or folder move uses it).
+pub fn set_dot_hidden_support(on: bool) {
+    DOT_HIDDEN_SUPPORT.store(on, Ordering::Relaxed);
+}
 
 /// Shared progress callback receiving the number of directories visited so far.
 pub type ScanProgressCallback = Arc<dyn Fn(usize) + Send + Sync>;
@@ -148,9 +156,13 @@ fn walk_dir(ctx: &mut WalkContext<'_>, dir: &Path, parent: Option<&Path>, depth:
     }
 }
 
-/// Parses the optional local `.hidden` file (one entry name per line, `#` comments allowed).
+/// Parses the optional local `.hidden` file (one entry name per line, `#` comments allowed); empty when the setting
+/// "Support .hidden files" is off (the file is then not read at all).
 pub(crate) fn read_dot_hidden_entries(dir: &Path) -> HashSet<String> {
     let mut hidden_set = HashSet::new();
+    if !DOT_HIDDEN_SUPPORT.load(Ordering::Relaxed) {
+        return hidden_set;
+    }
     let dot_hidden_path = dir.join(".hidden");
 
     if dot_hidden_path.is_file()

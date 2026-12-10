@@ -156,6 +156,11 @@ export component SettingsWindow inherits Window {
     in-out property <bool> viewer-show-tab-rating-badge: false;
     in-out property <int> viewer-tab-close-buttons-idx: 0;
     in-out property <int> viewer-background-mode-idx: 0;
+    in-out property <int> system-tab-mode-idx: 0;
+    in-out property <bool> system-focus-open-tab: true;
+    in-out property <int> system-confirm-file-count: 5;
+    in-out property <int> system-cold-start-idx: 0;
+    in-out property <bool> system-toast: true;
 
     // Multiview options: the video player keys and the ab_repeat.lua support (stored under `viewer.videos`)
     in-out property <int> video-jump-secs: 5;
@@ -352,6 +357,11 @@ export component SettingsWindow inherits Window {
     changed viewer-show-tab-rating-badge => { root.mark-edited(); }
     changed viewer-tab-close-buttons-idx => { root.mark-edited(); }
     changed viewer-background-mode-idx => { root.mark-edited(); }
+    changed system-tab-mode-idx => { root.mark-edited(); }
+    changed system-focus-open-tab => { root.mark-edited(); }
+    changed system-confirm-file-count => { root.mark-edited(); }
+    changed system-cold-start-idx => { root.mark-edited(); }
+    changed system-toast => { root.mark-edited(); }
     changed video-jump-secs => { root.mark-edited(); }
     changed video-jump-long-secs => { root.mark-edited(); }
     changed ab-enabled => { root.mark-edited(); }
@@ -669,6 +679,11 @@ export component SettingsWindow inherits Window {
                             show-tab-rating-badge <=> root.viewer-show-tab-rating-badge;
                             tab-close-buttons-idx <=> root.viewer-tab-close-buttons-idx;
                             background-mode-idx <=> root.viewer-background-mode-idx;
+                            system-tab-mode-idx <=> root.system-tab-mode-idx;
+                            system-focus-open-tab <=> root.system-focus-open-tab;
+                            system-confirm-file-count <=> root.system-confirm-file-count;
+                            system-cold-start-idx <=> root.system-cold-start-idx;
+                            system-toast <=> root.system-toast;
                         }
 
                         if root.active-category == 6 : SettingsPageMultiview {

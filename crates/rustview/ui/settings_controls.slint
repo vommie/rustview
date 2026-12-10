@@ -290,7 +290,8 @@ export component ComboBox inherits Rectangle {
 }
 
 /// A whole number (RustCut's `NumberField`): typed in, changed with the small arrows or the wheel. Keeps std-widgets'
-/// `SpinBox` API.
+/// `SpinBox` API. What is typed is checked while typing: a value that is no whole number or out of range is never taken,
+/// the field turns red and a bubble below it says what fits, with an example; both go as soon as the value is right.
 export component SpinBox inherits Rectangle {
     in property <int> minimum: 0;
     in property <int> maximum: 100;
@@ -299,14 +300,17 @@ export component SpinBox inherits Rectangle {
     in property <bool> enabled: true;
     callback edited(int);
 
+    // What is wrong with the typed text; empty while it is a valid value.
+    property <string> error: "";
+    property <bool> bubble-open: false;
+
     width: SettingsMetrics.control-width;
     height: SettingsMetrics.control-height;
     horizontal-stretch: 0;
     border-radius: 4px;
     background: Theme.background;
     border-width: 1px;
-    border-color: input.has-focus ? Theme.primary : Theme.border;
-    clip: true;
+    border-color: root.error != "" ? Theme.status-corrupt : (input.has-focus ? Theme.primary : Theme.border);
 
     function set(v: int) {
         let clamped = Math.max(root.minimum, Math.min(root.maximum, v));
@@ -315,11 +319,42 @@ export component SpinBox inherits Rectangle {
             root.edited(clamped);
         }
         input.text = root.value;
+        root.check(input.text);
+    }
+
+    // Marks the field and shows the bubble when `text` is not a whole number from minimum to maximum.
+    function check(text: string) -> bool {
+        let v = text.to-float();
+        let ok = text.is-float() && Math.round(v) == v && v >= root.minimum && v <= root.maximum;
+        root.error = ok ? "" : "Enter a whole number from \{root.minimum} to \{root.maximum}, for example \{root.value}.";
+        if ok {
+            bubble.close();
+        } else if !root.bubble-open {
+            let typing = input.has-focus;
+            root.bubble-open = true;
+            bubble.show();
+            // A popup takes the keyboard focus when it opens; the field keeps it, so typing goes on there.
+            if typing {
+                input.focus();
+            }
+        }
+        if ok {
+            root.bubble-open = false;
+        }
+        return ok;
+    }
+
+    // Takes the typed text when it is valid (Enter, leaving the field).
+    function take(text: string) {
+        if root.check(text) {
+            root.set(text.to-float());
+        }
     }
 
     changed value => {
         if !input.has-focus {
             input.text = root.value;
+            root.check(input.text);
         }
     }
 
@@ -337,23 +372,56 @@ export component SpinBox inherits Rectangle {
         }
     }
 
-    input := TextInput {
+    Rectangle {
         x: 8px;
         width: parent.width - 30px;
         height: parent.height;
-        text: root.value;
-        font-size: 12px;
-        horizontal-alignment: right;
-        vertical-alignment: center;
-        single-line: true;
-        input-type: number;
-        color: root.enabled ? Theme.text : Theme.text-muted;
-        read-only: !root.enabled;
-        selection-background-color: Theme.primary.with-alpha(0.4);
-        accepted => { root.set(self.text.to-float()); }
-        changed has-focus => {
-            if !self.has-focus {
-                root.set(self.text.to-float());
+        clip: true;
+
+        input := TextInput {
+            width: parent.width;
+            height: parent.height;
+            text: root.value;
+            font-size: 12px;
+            horizontal-alignment: right;
+            vertical-alignment: center;
+            single-line: true;
+            input-type: number;
+            color: root.enabled ? Theme.text : Theme.text-muted;
+            read-only: !root.enabled;
+            selection-background-color: Theme.primary.with-alpha(0.4);
+            edited => { root.check(self.text); }
+            accepted => { root.take(self.text); }
+            changed has-focus => {
+                if !self.has-focus {
+                    root.take(self.text);
+                }
+            }
+        }
+    }
+
+    bubble := PopupWindow {
+        x: root.width - self.width;
+        y: root.height + 4px;
+        width: 240px;
+        close-policy: no-auto-close;
+
+        Rectangle {
+            background: Theme.surface;
+            border-radius: 6px;
+            border-width: 1px;
+            border-color: Theme.status-corrupt;
+
+            HorizontalLayout {
+                padding: 8px;
+
+                Text {
+                    width: 240px - 16px;
+                    text: root.error;
+                    font-size: 11px;
+                    color: Theme.text;
+                    wrap: word-wrap;
+                }
             }
         }
     }

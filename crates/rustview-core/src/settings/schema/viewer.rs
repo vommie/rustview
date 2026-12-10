@@ -33,6 +33,11 @@ use super::{
     DEFAULT_VIEWER_OPEN_VIDEOS_IN_TAB, DEFAULT_VIEWER_SHOW_TAB_RATING_BADGE, DEFAULT_VIEWER_VIDEO_JUMP_LONG_SECS,
     DEFAULT_VIEWER_VIDEO_JUMP_SECS,
 };
+use super::{
+    DEFAULT_VIEWER_SYSTEM_COLD_START_VIEW, DEFAULT_VIEWER_SYSTEM_CONFIRM_FILE_COUNT,
+    DEFAULT_VIEWER_SYSTEM_FOCUS_OPEN_TAB, DEFAULT_VIEWER_SYSTEM_TAB_MODE, DEFAULT_VIEWER_SYSTEM_TOAST,
+    MAX_CONFIRM_OPEN_FILE_COUNT, MIN_CONFIRM_OPEN_FILE_COUNT, VIEWER_SYSTEM_COLD_START_VIEWS, VIEWER_SYSTEM_TAB_MODES,
+};
 use serde::{Deserialize, Serialize};
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -148,6 +153,59 @@ pub struct ViewerSettings {
     /// The folder a file from outside was moved or copied into last ("Move to Library...", "Copy to Library..."): the
     /// first entry of the next target menu. Empty = none yet.
     pub library_target: String,
+    /// Files handed in by the system (double click in a file manager, Open With, the command line; added in 0.6.35).
+    pub system: ViewerSystemSettings,
+}
+
+/// Settings > Viewer > Files Opened From the System.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct ViewerSystemSettings {
+    /// `new_tab` or `replace_last` (the last viewer tab shows the new files) (`VIEWER_SYSTEM_TAB_MODES`).
+    pub tab_mode: String,
+    /// A file that a tab shows already brings that tab to the front.
+    pub focus_open_tab: bool,
+    /// Ask before opening this many files or more at once.
+    pub confirm_file_count: u32,
+    /// `window` or `fullscreen`: what a start of `RustView` with files shows (`VIEWER_SYSTEM_COLD_START_VIEWS`).
+    pub cold_start_view: String,
+    /// A message in the main window when files opened behind a dialog or the settings window.
+    pub toast: bool,
+}
+
+impl Default for ViewerSystemSettings {
+    fn default() -> Self {
+        Self {
+            tab_mode: DEFAULT_VIEWER_SYSTEM_TAB_MODE.to_owned(),
+            focus_open_tab: DEFAULT_VIEWER_SYSTEM_FOCUS_OPEN_TAB,
+            confirm_file_count: DEFAULT_VIEWER_SYSTEM_CONFIRM_FILE_COUNT,
+            cold_start_view: DEFAULT_VIEWER_SYSTEM_COLD_START_VIEW.to_owned(),
+            toast: DEFAULT_VIEWER_SYSTEM_TOAST,
+        }
+    }
+}
+
+impl ViewerSystemSettings {
+    /// Repairs a hand-edited value: unknown names become the defaults, the count comes into its range.
+    pub fn sanitize(&mut self) {
+        if !VIEWER_SYSTEM_TAB_MODES.contains(&self.tab_mode.as_str()) {
+            DEFAULT_VIEWER_SYSTEM_TAB_MODE.clone_into(&mut self.tab_mode);
+        }
+        if !VIEWER_SYSTEM_COLD_START_VIEWS.contains(&self.cold_start_view.as_str()) {
+            DEFAULT_VIEWER_SYSTEM_COLD_START_VIEW.clone_into(&mut self.cold_start_view);
+        }
+        self.confirm_file_count = self
+            .confirm_file_count
+            .clamp(MIN_CONFIRM_OPEN_FILE_COUNT, MAX_CONFIRM_OPEN_FILE_COUNT);
+    }
+
+    pub fn replaces_last_tab(&self) -> bool {
+        self.tab_mode == "replace_last"
+    }
+
+    pub fn cold_start_fullscreen(&self) -> bool {
+        self.cold_start_view == "fullscreen"
+    }
 }
 
 impl Default for ViewerSettings {
@@ -158,6 +216,7 @@ impl Default for ViewerSettings {
             tabs: ViewerTabSettings::default(),
             background_mode: DEFAULT_VIEWER_BACKGROUND_MODE.to_string(),
             library_target: String::new(),
+            system: ViewerSystemSettings::default(),
         }
     }
 }

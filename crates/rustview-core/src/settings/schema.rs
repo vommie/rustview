@@ -29,6 +29,7 @@ pub use viewer::FullscreenSoundSettings;
 pub use viewer::FullscreenZoomSettings;
 pub use viewer::ViewerImageSettings;
 pub use viewer::ViewerSettings;
+pub use viewer::ViewerSystemSettings;
 pub use viewer::ViewerTabSettings;
 pub use viewer::ViewerVideoSettings;
 

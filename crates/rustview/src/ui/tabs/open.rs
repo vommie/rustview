@@ -170,8 +170,36 @@ impl BridgeViewerTabs {
         state: &Arc<RwLock<UiState>>,
         fullscreen: &MultiviewHandle,
     ) {
-        let t0 = Instant::now();
         let allow_multiple = Self::allow_multiple_tabs(media_id, library, settings, state);
+        Self::open_media_tab_as(
+            media_id,
+            allow_multiple,
+            window,
+            tab_manager,
+            library,
+            settings,
+            state,
+            fullscreen,
+        );
+    }
+
+    /// `open_media_tab` with the choice whether a tab that shows the medium already is reused (`!allow_multiple`) made by
+    /// the caller (files from the system follow their own setting).
+    #[allow(
+        clippy::too_many_arguments,
+        reason = "the parts of the application a tab needs, as its siblings take them"
+    )]
+    pub fn open_media_tab_as(
+        media_id: MediaId,
+        allow_multiple: bool,
+        window: &MainWindow,
+        tab_manager: &Arc<ViewerTabManager>,
+        library: &Arc<Library>,
+        settings: &Arc<SettingsManager>,
+        state: &Arc<RwLock<UiState>>,
+        fullscreen: &MultiviewHandle,
+    ) {
+        let t0 = Instant::now();
 
         match tab_manager.open_or_focus_media(media_id, allow_multiple) {
             Ok((tab_id, is_new)) => {
@@ -211,8 +239,21 @@ impl BridgeViewerTabs {
         settings: &Arc<SettingsManager>,
         state: &Arc<RwLock<UiState>>,
     ) -> Option<TabId> {
-        let t0 = Instant::now();
         let allow_multiple = Self::allow_multiple_tabs(media_id, library, settings, state);
+        Self::open_media_tab_background_as(media_id, allow_multiple, window, tab_manager, library, settings, state)
+    }
+
+    /// `open_media_tab_background` with the reuse choice made by the caller.
+    pub fn open_media_tab_background_as(
+        media_id: MediaId,
+        allow_multiple: bool,
+        window: &MainWindow,
+        tab_manager: &Arc<ViewerTabManager>,
+        library: &Arc<Library>,
+        settings: &Arc<SettingsManager>,
+        state: &Arc<RwLock<UiState>>,
+    ) -> Option<TabId> {
+        let t0 = Instant::now();
 
         match tab_manager.open_media_in_background(media_id, allow_multiple) {
             Ok((tab_id, is_new)) => {

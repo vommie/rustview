@@ -57,6 +57,6 @@ pub use schema::{
     MIN_THUMBNAIL_DB_SIZE, MIN_THUMBNAIL_WIDTH, MIN_TOOLTIP_DELAY_MS, MIN_TYPE_AHEAD_TIMEOUT_MS,
     MIN_VIDEO_OFFSET_PERCENT, MIN_WINDOW_HEIGHT, MIN_WINDOW_WIDTH, MIN_WORKER_THREADS, PerformanceSettings,
     TYPE_AHEAD_NO_MATCH_MESSAGE_MS, TagSettings, ThumbnailBadgeOverflow, ViewSettings, ViewerImageSettings,
-    ViewerSettings, ViewerTabSettings, ViewerVideoSettings, WindowState, default_worker_threads,
+    ViewerSettings, ViewerSystemSettings, ViewerTabSettings, ViewerVideoSettings, WindowState, default_worker_threads,
 };
 pub use store::SettingsStore;

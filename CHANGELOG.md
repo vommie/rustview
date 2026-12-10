@@ -9,6 +9,38 @@ The entries before 0.3.82 were reconstructed from the git history (first to last
 
 ## [Unreleased]
 
+## [0.6.35] - 2026-12-10
+
+### Added
+
+- Settings > Viewer has a new section, Files Opened From the System: open a file in a new tab or in place of the last viewer
+  tab, bring a tab forward that already shows the file, ask before opening more than N files at once (default 5), start in
+  the window or in the fullscreen when RustView was not running, and a note for files that open in the background.
+- A file opened while a dialog or the settings window is open goes into a tab behind it; a note at the bottom right of the
+  main window names it and its Show button switches to the tab. Over the fullscreen a hint says the file opened in a tab of
+  the main window, and the fullscreen stays in front.
+- A folder outside the library folder, opened from another program, shows a message in Browse instead of an empty list.
+- When the library folder changes, files from outside that are now inside it become library media in their tabs.
+- Files from outside in the Trash or a read-only folder (a DVD, a mounted image, `/usr/share`) cannot be renamed or deleted;
+  the media bar's Delete button and the status line say why. A picture there is saved through Save As. A save into a
+  temporary folder (`/tmp`, the runtime or cache folder) warns that the system may empty it.
+- The startup timeline of Settings > Debug has a ViewerOpen stage: the first picture of a file RustView was started with.
+
+### Fixed
+
+- Number fields in the settings check their value while typing: a value out of range gets a red border and a note with the
+  allowed range, and it is never taken.
+- Closing the "open many files" question no longer unlocks the main window while another dialog is still open.
+- The descriptions of settings cards no longer stick out of their card, and the search field of Settings > File Formats sits
+  inside its card at every width.
+- Context menus no longer read the drive to decide which entries are enabled.
+- A file that could not be deleted keeps its library record; the status line names it and the reason.
+- Saving the settings no longer replaces the stored fullscreen display: a display that is not connected stays selected as
+  "(not connected)", and the stored name is only changed when you pick another display.
+- A tooltip no longer stays on screen after switching between Browse, a tab and the tab grid.
+- Settings > Folders > Support .hidden files is honored: switched off, folders named in a `.hidden` file are no longer
+  marked hidden by the next refresh.
+
 ## [0.6.34] - 2026-12-10
 
 ### Added

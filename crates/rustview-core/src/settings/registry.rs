@@ -31,6 +31,7 @@ impl SettingsManager {
         let loaded = store.load();
         LogObscurer::set_obfuscate(loaded.debug.obfuscate_logs);
         FormatPolicy::set(loaded.formats.format_mask());
+        crate::library::folder_walker::set_dot_hidden_support(loaded.folders.support_dot_hidden_files);
         let current = Arc::new(RwLock::new(loaded));
 
         Arc::new(Self {
@@ -67,6 +68,7 @@ impl SettingsManager {
         // Live update log obfuscator state before emitting detailed summary
         LogObscurer::set_obfuscate(new_settings.debug.obfuscate_logs);
         FormatPolicy::set(new_settings.formats.format_mask());
+        crate::library::folder_walker::set_dot_hidden_support(new_settings.folders.support_dot_hidden_files);
 
         let summary = diff.detailed_summary(&old_settings, new_settings);
         tracing::info!(
@@ -99,6 +101,7 @@ impl SettingsManager {
     pub fn save_quiet(&self, settings: &AppSettings) {
         LogObscurer::set_obfuscate(settings.debug.obfuscate_logs);
         FormatPolicy::set(settings.formats.format_mask());
+        crate::library::folder_walker::set_dot_hidden_support(settings.folders.support_dot_hidden_files);
         {
             let mut writer = self.current.write();
             *writer = settings.clone();
@@ -129,6 +132,7 @@ impl SettingsManager {
     pub fn save_quiet_async(&self, settings: &AppSettings) {
         LogObscurer::set_obfuscate(settings.debug.obfuscate_logs);
         FormatPolicy::set(settings.formats.format_mask());
+        crate::library::folder_walker::set_dot_hidden_support(settings.folders.support_dot_hidden_files);
         {
             let mut writer = self.current.write();
             *writer = settings.clone();

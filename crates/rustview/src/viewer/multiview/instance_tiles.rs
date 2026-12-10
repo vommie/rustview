@@ -260,6 +260,7 @@ impl MultiviewInstance {
         let mut relayout = false;
         match result {
             Ok((width, height, pixels)) => {
+                rustview_core::util::startup_clock::picture_shown();
                 let aspect = aspect_from_size(width, height, tile.aspect);
                 relayout = aspect_differs(aspect, tile.aspect);
                 tile.aspect = aspect;

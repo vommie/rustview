@@ -11,10 +11,17 @@ use std::time::Instant;
 
 static START: OnceLock<Instant> = OnceLock::new();
 static FIRST_FRAME_SEEN: AtomicBool = AtomicBool::new(false);
+/// A start with files from the system waits for the first picture of the opened file (`ViewerOpen`).
+static VIEWER_OPEN_PENDING: AtomicBool = AtomicBool::new(false);
+/// That picture is decoded (or the video's first frame is there); the next rendered frame shows it.
+static VIEWER_PICTURE_READY: AtomicBool = AtomicBool::new(false);
 static STAGES: Mutex<Vec<(String, f64)>> = Mutex::new(Vec::new());
 
 /// The stage name of the first rendered frame.
 pub const FIRST_FRAME: &str = "FirstFrame";
+
+/// The stage name of the first picture of a file the start was given (`rustview FILE`, a double click in a file manager).
+pub const VIEWER_OPEN: &str = "ViewerOpen";
 
 /// Starts the clock (first call wins).
 pub fn begin() {
@@ -42,9 +49,26 @@ pub fn stages() -> Vec<(String, f64)> {
     STAGES.lock().clone()
 }
 
-/// Logs the first rendered frame (once; later calls are one atomic load).
+/// Logs the first rendered frame (once), and [`VIEWER_OPEN`] at the first frame after the opened file's picture arrived
+/// (later calls are two atomic loads).
 pub fn mark_first_frame() {
-    if !FIRST_FRAME_SEEN.swap(true, Ordering::Relaxed) {
+    if !FIRST_FRAME_SEEN.load(Ordering::Relaxed) && !FIRST_FRAME_SEEN.swap(true, Ordering::Relaxed) {
         mark(FIRST_FRAME);
+    }
+    if VIEWER_PICTURE_READY.load(Ordering::Relaxed) && VIEWER_PICTURE_READY.swap(false, Ordering::Relaxed) {
+        mark(VIEWER_OPEN);
+    }
+}
+
+/// This start opens a file: its first picture is the stage [`VIEWER_OPEN`].
+pub fn expect_viewer_open() {
+    VIEWER_OPEN_PENDING.store(true, Ordering::Relaxed);
+}
+
+/// A picture of a tile arrived: the first frame rendered after the first one since [`expect_viewer_open`] is
+/// [`VIEWER_OPEN`] (later calls are one atomic load).
+pub fn picture_shown() {
+    if VIEWER_OPEN_PENDING.load(Ordering::Relaxed) && VIEWER_OPEN_PENDING.swap(false, Ordering::Relaxed) {
+        VIEWER_PICTURE_READY.store(true, Ordering::Relaxed);
     }
 }

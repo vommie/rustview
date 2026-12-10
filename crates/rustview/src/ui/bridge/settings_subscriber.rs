@@ -166,6 +166,7 @@ impl UiBridge {
                 if diff_clone.root_folder_changed {
                     state.write().invalidate_folder_hierarchy();
                     BridgeFolders::sync_root(&window, &library, &thumbnails, &settings, &state);
+                    crate::ui::system_open::with_context(crate::ui::system_open::root_changed);
                 }
 
                 if diff_clone.tags_settings_changed {

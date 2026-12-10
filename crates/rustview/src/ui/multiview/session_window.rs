@@ -19,6 +19,11 @@ thread_local! {
     static WINDOW_SERIAL: Cell<u64> = const { Cell::new(0) };
 }
 
+/// Runs `f` with the fullscreen window while it exists (UI thread).
+pub(super) fn with_window<R>(f: impl FnOnce(&MultiviewFullscreenWindow) -> R) -> Option<R> {
+    WINDOW.with(|slot| slot.borrow().as_ref().map(f))
+}
+
 fn create_window() -> Result<MultiviewFullscreenWindow, slint::PlatformError> {
     let win = MultiviewFullscreenWindow::new()?;
     let serial = WINDOW_SERIAL.with(|s| {

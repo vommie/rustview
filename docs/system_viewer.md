@@ -1,6 +1,6 @@
 # RustView as the system image viewer (concept)
 
-Status: **M1 implemented (0.6.30), M2 implemented (0.6.31), M3 implemented (0.6.32), M4 implemented (0.6.33), M5 implemented (0.6.34), M6 open.** Both rounds of the user's decisions (2026-12-09) are worked in; no
+Status: **M1 implemented (0.6.30), M2 implemented (0.6.31), M3 implemented (0.6.32), M4 implemented (0.6.33), M5 implemented (0.6.34), M6 implemented (0.6.35).** Both rounds of the user's decisions (2026-12-09) are worked in; no
 open questions remain. Each further milestone starts after the user's go-ahead.
 
 **M1 as built** (`system/single_instance/`, `system/activation/`, `system/kwin/activate.rs`, `viewer/x11/active_window.rs`,
@@ -65,6 +65,34 @@ the write is atomic, the file as it was before RustView's first change is kept a
 `kbuildsycoca6` rebuilds KDE's cache. A format counts as associated when all its MIME types (the table's type and
 shared-mime-info's names for it) have RustView as default. No crate fits (`xdg-utils` reads only and is GPL-3.0-or-later,
 `handlr` is a program), so the spec's order is domain glue on `rust-ini`.
+
+**M6 as built** (core `ViewerSystemSettings`, `library/file_place.rs`, `startup_clock::{expect_viewer_open, picture_shown}`;
+app `ui/system_open/{tabs,outside_folder,reclassify}.rs`, `ui/system_toast/` + `ui/system_toast.slint`,
+`ui/settings_dialog/system_open_card.rs`, `ui/image_edit/save_place.rs`, `HintKind::OpenedBehind`, `OpenKind::SystemFiles`):
+Settings > Viewer > Files Opened From the System holds `viewer.system.{tab_mode, focus_open_tab, confirm_file_count,
+cold_start_view, toast}`. Where a file opens is decided per request (`tabs::Place`): in front, behind a modal dialog or the
+settings window (a tab opened in the background, `sync_ui`, and the toast at the bottom right of the main window above the
+dim: name, Show = switch to the tab, close; hides after 4 s), or behind the fullscreen (the fullscreen is brought forward and
+shows the hint "Opened in a tab of the main window"). A tab that already shows the file comes forward; "replace the last
+viewer tab" pages the newest viewer tab of this kind to the file unless it has unsaved edits. More files than the limit ask
+first (the existing open confirmation, its own text and limit). A folder outside the root empties Browse and shows "This
+folder is outside your library" through the fallback view (`UiState::outside_folder`, cleared by the next folder
+selection). `FilePlace` reads, at the open of a loose file and before a save, rename or delete (explicit actions), whether
+its folder can be written (`access(2)`), whether it is in a Trash (the user's or `.Trash-UID`/`.Trash/UID` of a drive) and
+whether it is in a temporary folder (`/tmp`, `/var/tmp`, `$TMPDIR`, the runtime and cache folders; `directories`): Delete in
+the media bar is disabled with the reason, rename and delete refuse in the status line, Save goes to Save As with the
+reason, a finished save into a temporary folder warns. A change of the root classifies the loose media of every tab again on
+a worker; one that is below the new root becomes the library medium in place (`notify_media_adopted`, as Move to Library).
+A cold start with files expects the `ViewerOpen` stage: the first frame rendered after the opened file's picture is decoded
+(or its video's first frame is there). With `cold_start_view = fullscreen` the tab opens in the Multiview fullscreen.
+Measured 2026-12-10 in the VM (debug build, test profile, a 320x200 PNG outside the root, 10 cold starts each, `rustview FILE`
+from a shell): the picture is in the first frame on both window systems, `ViewerOpen` lies 0.1 ms after `FirstFrame`;
+median `FirstFrame` 121 ms on X11 (XWayland, 117-127 ms) and 113 ms on native Wayland (110-128 ms). Edge cases checked in
+the test environment: Trash and read-only files (`/usr/share/pixmaps`: Delete disabled with the reason, rename and delete
+refused, Save goes to Save As whose folder check refuses the folder), a save below `/tmp` (warning), more files than the
+limit (question), a folder outside the root (message), replace the last tab and focus a shown file, the toast behind the
+settings window (X11 and native Wayland), the hint over the fullscreen, a cold start into the fullscreen, a root change
+that takes in a shown loose file.
 
 ## Goal
 
@@ -408,5 +436,6 @@ Each milestone is a testable state with its own version bump.
 
 ## Side finding
 
-`folders.support_dot_hidden_files` (Settings > Folders, "Support .hidden files") is stored and shown but never read:
-`library/folder_walker.rs` reads `.hidden` files unconditionally. To be fixed separately.
+`folders.support_dot_hidden_files` (Settings > Folders, "Support .hidden files") was stored and shown but never read:
+`library/folder_walker.rs` read `.hidden` files unconditionally. Fixed in 0.6.35 (`folder_walker::set_dot_hidden_support`,
+set by the settings registry with the format policy; the next refresh or folder move uses it).

@@ -66,7 +66,10 @@ pub fn save_tile(context: &EditContext, instance: &SharedInstance, key: TileKey,
         (SaveIntent::Save, Ok(SaveSupport::ExportOnly(reason))) => {
             ask_export(context, weak, request, reason.text(), after);
         }
-        (SaveIntent::Save, Ok(SaveSupport::InPlace(_))) => write_in_place(context, weak, request, None, false, after),
+        (SaveIntent::Save, Ok(SaveSupport::InPlace(_))) => match super::save_place::in_place_refusal(&request.path) {
+            Some(reason) => ask_export(context, weak, request, reason, after),
+            None => write_in_place(context, weak, request, None, false, after),
+        },
     }
 }
 
@@ -205,9 +208,10 @@ fn in_place_done(
                 mv.save_finished(request.tile, outcome.identity, outcome.size);
             });
             show_saved(context, &weak, request.tile);
-            StatusBarBridge::success(
+            super::save_place::report(
                 &window,
                 format!("Saved '{}' ({}).", request.filename, outcome.encoding.describe()),
+                &request.path,
             );
             library_update::refresh_medium(context, &window, request.media_id);
             finish(after, true);
@@ -482,12 +486,13 @@ fn export_done(
                 .file_name()
                 .map(|n| n.to_string_lossy().into_owned())
                 .unwrap_or_default();
-            StatusBarBridge::success(
+            super::save_place::report(
                 &window,
                 format!(
                     "Saved the edited picture as '{name}' ({}).",
                     outcome.encoding.describe()
                 ),
+                &outcome.written,
             );
             let record = library_update::after_export(
                 context,

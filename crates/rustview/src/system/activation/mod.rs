@@ -77,6 +77,21 @@ pub fn window_attributes_hook(attributes: WindowAttributes) -> WindowAttributes 
 
 /// Brings the main window to the front for a forwarded start (UI thread).
 pub fn activate_main_window(window: &slint::Window, activation_token: Option<&str>, startup_id: Option<&str>) {
+    activate(window, activation_token, startup_id, true);
+}
+
+/// Brings another window of `RustView` (the Multiview fullscreen) to the front for a forwarded start (UI thread). `KWin`'s
+/// helper knows the main window only, so it is not asked: without a usable token the compositor decides.
+pub fn activate_window(window: &slint::Window, activation_token: Option<&str>, startup_id: Option<&str>) {
+    activate(window, activation_token, startup_id, false);
+}
+
+fn activate(window: &slint::Window, activation_token: Option<&str>, startup_id: Option<&str>, main: bool) {
+    let activate_through_kwin = || {
+        if main {
+            activate_through_kwin();
+        }
+    };
     window.set_minimized(false);
     match window_system::current().window_system() {
         Some(WindowSystem::Wayland) => {
@@ -99,7 +114,7 @@ pub fn activate_main_window(window: &slint::Window, activation_token: Option<&st
                 "[SingleInstance: Activate] _NET_ACTIVE_WINDOW sent"
             );
             // KWin weighs the request of an XWayland client against the Wayland window that has the focus and may refuse it.
-            crate::system::kwin::activate::activate_main_window(crate::system::app_dirs::runtime_dir());
+            activate_through_kwin();
         }
         None => {}
     }
