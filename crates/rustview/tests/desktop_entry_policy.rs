@@ -18,6 +18,9 @@ fn value<'a>(entry: &'a str, key: &str) -> Option<&'a str> {
 fn the_desktop_entry_takes_files() {
     let entry = desktop_file();
     assert_eq!(value(&entry, "Exec"), Some("rustview %F"));
+    // TryExec names a program file without arguments: "rustview %F" is no file, and Plasma then hides the whole entry
+    // (no menu entry, no Open With, no file association; 0.6.30 to 0.6.35).
+    assert_eq!(value(&entry, "TryExec"), Some("rustview"));
     assert_eq!(
         value(&entry, "DBusActivatable"),
         None,

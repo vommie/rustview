@@ -9,6 +9,13 @@ The entries before 0.3.82 were reconstructed from the git history (first to last
 
 ## [Unreleased]
 
+## [0.6.36] - 2026-12-10
+
+### Fixed
+
+- The installed RustView shows up on the desktop again (application menu, Open With, file associations): since 0.6.30 its
+  desktop entry named a program that does not exist (`TryExec=rustview %F`), so Plasma hid the entry.
+
 ## [0.6.35] - 2026-12-10
 
 ### Added
